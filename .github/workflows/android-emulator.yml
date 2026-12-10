@@ -55,10 +55,12 @@ jobs:
           disable-animations: true
           script: |
             set -x
-            APK=$(find android/app/build/outputs/apk/debug -name '*x86_64*debug*.apk' | head -n 1)
-            [ -n "$APK" ] || APK=$(find android/app/build/outputs/apk/debug -name '*.apk' | head -n 1)
+            echo "APK candidates:"
+            find android/app/build/outputs -name '*.apk' -print
+            APK=$(find android/app/build/outputs -name 'app-debug.apk' | head -n 1)
+            [ -n "$APK" ] || APK=$(find android/app/build/outputs -name '*.apk' | head -n 1)
             echo "Installing $APK"
-            adb install "$APK"
+            adb install -r "$APK"
             adb shell am start -W -n org.dune.client/.MainActivity || true
             sleep 20
             adb shell pidof org.dune.client > /tmp/dune-pid.txt || true
