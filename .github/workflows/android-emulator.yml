@@ -66,8 +66,14 @@ jobs:
           done
           echo "Boot done; install and launch"
           adb shell input keyevent 82 || true
-          APK=$(find android/app/build/outputs -name 'app-debug.apk' | head -n 1)
-          [ -n "$APK" ] || APK=$(find android/app/build/outputs -name '*.apk' | head -n 1)
+          echo "APK candidates:"
+          find android/app/build/outputs -name '*.apk' -print
+          APK=$(find android/app/build/outputs/apk/debug -name '*x86_64*debug*.apk' | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "x86_64 debug APK is missing"
+            exit 1
+          fi
+          echo "Installing $APK"
           adb install -r "$APK"
           adb shell am start -W -n org.dune.client/.MainActivity || true
           sleep 20
