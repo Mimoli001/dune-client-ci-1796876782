@@ -11,6 +11,10 @@ jobs:
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      # Android Emulator 37 requires this explicit opt-in for TCG software
+      # emulation on CI hosts without hardware acceleration.
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with: { persist-credentials: false }
