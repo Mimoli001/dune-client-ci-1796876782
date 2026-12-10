@@ -1,0 +1,71 @@
+name: android-emulator
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;26.1.10909125'
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1 && rustup target add aarch64-linux-android x86_64-linux-android
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-ndk }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
+      - name: Build native libraries and release APKs
+        env:
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
+          ANDROID_JAR: ${{ env.ANDROID_HOME }}/platforms/android-35/android.jar
+        run: scripts/build-android.sh
+      - name: Build signed debug APK for the emulator
+        run: ./gradlew -p android :app:assembleDebug --console=plain
+      - name: Launch app on Android emulator and capture logcat
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save
+          disable-animations: true
+          script: |
+            set -x
+            APK=$(find android/app/build/outputs/apk/debug -name '*x86_64*debug*.apk' | head -n 1)
+            [ -n "$APK" ] || APK=$(find android/app/build/outputs/apk/debug -name '*.apk' | head -n 1)
+            echo "Installing $APK"
+            adb install "$APK"
+            adb shell am start -W -n org.dune.client/.MainActivity || true
+            sleep 20
+            adb shell pidof org.dune.client > /tmp/dune-pid.txt || true
+            cat /tmp/dune-pid.txt
+            adb logcat -d > logcat.txt || true
+            if [ ! -s /tmp/dune-pid.txt ]; then
+              echo "APP PROCESS NOT RUNNING - dumping logcat"
+              cat logcat.txt
+              exit 1
+            fi
+            echo "App process is running"
+            adb shell dumpsys activity activities | grep -m2 -E 'topResumedActivity|ResumedActivity' || true
+            grep -iE 'AndroidRuntime|FATAL|org.dune|tombstone|DEBUG' logcat.txt | tail -n 100 || true
+      - name: Upload logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-logcat
+          path: logcat.txt
+          if-no-files-found: ignore
