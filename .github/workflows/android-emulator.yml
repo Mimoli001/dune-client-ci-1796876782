@@ -9,28 +9,30 @@ permissions:
 
 jobs:
   emulator:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      # Android Emulator 37 requires this explicit opt-in for TCG software
-      # emulation on CI hosts without hardware acceleration.
       ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with: { persist-credentials: false }
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/share/boost /opt/ghc /usr/local/.ghcup /usr/local/lib/powershell /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;26.1.10909125'
+          packages: 'platform-tools platforms;android-30 build-tools;35.0.0 emulator'
       - uses: actions/setup-go@v5
         with: { go-version: stable }
       - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1 && rustup target add aarch64-linux-android x86_64-linux-android
       - uses: taiki-e/install-action@v2
         with: { tool: cargo-ndk }
-      - run: brew install protobuf
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
       - name: Build native libraries and release APKs
         env:
           ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
@@ -38,43 +40,51 @@ jobs:
         run: scripts/build-android.sh
       - name: Build signed debug APK for the emulator
         run: android/gradlew -p android :app:assembleDebug --console=plain
-      - name: Launch app on Android emulator and capture logcat
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: default
-          ram: 3072
-          emulator-boot-timeout: 1500
-          force-avd-creation: true
-          arch: x86_64
-          profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save
-          disable-animations: true
-          script: |
-            set -x
-            echo "APK candidates:"
-            find android/app/build/outputs -name '*.apk' -print
-            APK=$(find android/app/build/outputs -name 'app-debug.apk' | head -n 1)
-            [ -n "$APK" ] || APK=$(find android/app/build/outputs -name '*.apk' | head -n 1)
-            echo "Installing $APK"
-            adb install -r "$APK"
-            adb shell am start -W -n org.dune.client/.MainActivity || true
-            sleep 20
-            adb shell pidof org.dune.client > /tmp/dune-pid.txt || true
-            cat /tmp/dune-pid.txt
-            adb logcat -d > logcat.txt || true
-            if [ ! -s /tmp/dune-pid.txt ]; then
-              echo "APP PROCESS NOT RUNNING - dumping logcat"
-              cat logcat.txt
-              exit 1
-            fi
-            echo "App process is running"
-            adb shell dumpsys activity activities | grep -m2 -E 'topResumedActivity|ResumedActivity' || true
-            grep -iE 'AndroidRuntime|FATAL|org.dune|tombstone|DEBUG' logcat.txt | tail -n 100 || true
-      - name: Upload logcat
+      - name: Boot Android emulator and run Dune
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+          DISPLAY: ":99"
+        run: |
+          set -x
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "system-images;android-30;default;x86_64"
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n dune -k "system-images;android-30;default;x86_64" -d pixel_6 --force
+          Xvfb :99 -screen 0 1280x720x24 &
+          $ANDROID_HOME/emulator/emulator -avd dune -no-window -no-audio -no-boot-anim -accel off -gpu swiftshader_indirect -memory 3072 -port 5554 > emulator.log 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 120); do
+            B=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            echo "boot attempt $i: $B"
+            [ "$B" = "1" ] && break
+            sleep 10
+          done
+          echo "Boot done; install and launch"
+          adb shell input keyevent 82 || true
+          APK=$(find android/app/build/outputs -name 'app-debug.apk' | head -n 1)
+          [ -n "$APK" ] || APK=$(find android/app/build/outputs -name '*.apk' | head -n 1)
+          adb install -r "$APK"
+          adb shell am start -W -n org.dune.client/.MainActivity || true
+          sleep 20
+          adb shell pidof org.dune.client > dune-pid.txt || true
+          cat dune-pid.txt
+          adb logcat -d > logcat.txt || true
+          adb shell dumpsys activity activities | head -n 60 > activity.txt || true
+          if [ ! -s dune-pid.txt ]; then
+            echo "APP PROCESS NOT RUNNING"
+            cat logcat.txt
+            exit 1
+          fi
+          echo "App process is running"
+          grep -iE 'AndroidRuntime|FATAL|org.dune|tombstone|DEBUG' logcat.txt | tail -n 100 || true
+      - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-emulator-logcat
-          path: logcat.txt
+          name: android-emulator-diagnostics
+          path: |
+            logcat.txt
+            activity.txt
+            dune-pid.txt
+            emulator.log
           if-no-files-found: ignore
