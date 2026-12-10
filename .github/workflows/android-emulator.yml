@@ -45,8 +45,10 @@ jobs:
       - name: Launch app on Android emulator and capture logcat
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
-          target: google_apis
+          api-level: 30
+          target: default
+          ram: 3072
+          emulator-boot-timeout: 1500
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save
