@@ -228,10 +228,7 @@ struct UnavailablePublicProvider(&'static str);
 
 #[async_trait::async_trait]
 impl PublicConfigProvider for UnavailablePublicProvider {
-    async fn fetch(
-        &self,
-        _previous_etag: Option<&str>,
-    ) -> Result<PublicConfigSnapshot, DuneError> {
+    async fn fetch(&self, _previous_etag: Option<&str>) -> Result<PublicConfigSnapshot, DuneError> {
         Err(DuneError::BackendUnavailable(self.0))
     }
 }
