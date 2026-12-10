@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   emulator:
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 90
     env:
       # Android Emulator 37 requires this explicit opt-in for TCG software
