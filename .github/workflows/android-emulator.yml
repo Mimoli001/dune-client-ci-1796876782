@@ -33,7 +33,7 @@ jobs:
           ANDROID_JAR: ${{ env.ANDROID_HOME }}/platforms/android-35/android.jar
         run: scripts/build-android.sh
       - name: Build signed debug APK for the emulator
-        run: ./gradlew -p android :app:assembleDebug --console=plain
+        run: android/gradlew -p android :app:assembleDebug --console=plain
       - name: Launch app on Android emulator and capture logcat
         uses: reactivecircus/android-emulator-runner@v2
         with:
