@@ -485,14 +485,14 @@ pub fn run() -> Result<(), slint::PlatformError> {
             "JumpJump",
             &shared,
         ));
-        let lantern_inner: Arc<dyn PublicConfigProvider> =
-            match LanternPublicProvider::production() {
-                Ok(provider) => Arc::new(provider),
-                Err(error) => {
-                    tracing::warn!(%error, "Lantern provider unavailable at startup");
-                    Arc::new(UnavailablePublicProvider("Lantern"))
-                }
-            };
+        let lantern_inner: Arc<dyn PublicConfigProvider> = match LanternPublicProvider::production()
+        {
+            Ok(provider) => Arc::new(provider),
+            Err(error) => {
+                tracing::warn!(%error, "Lantern provider unavailable at startup");
+                Arc::new(UnavailablePublicProvider("Lantern"))
+            }
+        };
         let lantern = Arc::new(TrackedPublicProvider::new(
             lantern_inner,
             "Lantern",
