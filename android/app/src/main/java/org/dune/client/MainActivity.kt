@@ -14,12 +14,8 @@ import org.dune.client.vpn.DuneVpnService
 
 class MainActivity : NativeActivity() {
     companion object {
-        init {
-            // NativeActivity loads libdune_app from super.onCreate(); load its C++
-            // runtime explicitly so the APK's compressed native library is visible.
-            System.loadLibrary("c++_shared")
-        }
-
+        // No explicit loadLibrary here: NativeActivity dlopens libdune_app,
+        // whose DT_NEEDED entry loads libc++_shared.so from the APK lib dir.
         private const val VPN_CONSENT_REQUEST = 73
         private const val NOTIFICATION_PERMISSION_REQUEST = 74
         private const val NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked"

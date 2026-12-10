@@ -221,6 +221,21 @@ impl PublicConfigProvider for TrackedPublicProvider {
     }
 }
 
+/// Fallback used when a production provider cannot be constructed (for
+/// example its data directory is unavailable). The UI must still open and
+/// report the public refresh failure instead of aborting at startup.
+struct UnavailablePublicProvider(&'static str);
+
+#[async_trait::async_trait]
+impl PublicConfigProvider for UnavailablePublicProvider {
+    async fn fetch(
+        &self,
+        _previous_etag: Option<&str>,
+    ) -> Result<PublicConfigSnapshot, DuneError> {
+        Err(DuneError::BackendUnavailable(self.0))
+    }
+}
+
 pub fn stable_id(id: Uuid) -> i32 {
     let bytes = id.as_bytes();
     let value = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) & 0x7fff_ffff;
@@ -334,13 +349,33 @@ pub fn android_ui_preferences() -> (bool, bool) {
 pub fn android_main(app: slint::android::AndroidApp) {
     // NativeActivity uses dlopen rather than System.loadLibrary, so initialize
     // the engines explicitly instead of relying on JNI_OnLoad being invoked.
-    initialize_android_environment(app.vm_as_ptr(), app.activity_as_ptr())
-        .expect("failed to initialize Android app-specific storage");
-    unsafe { dune_android::initialize_jvm(app.vm_as_ptr(), app.activity_as_ptr()) }
-        .expect("failed to initialize Dune Android JNI runtime");
-    slint::android::init(app).expect("failed to initialize Slint Android backend");
-    if let Err(error) = run() {
-        tracing::error!(%error, "Dune Android UI stopped");
+    // Startup must never abort the process: every initialization failure is
+    // logged and degraded (providers/backends already fall back internally),
+    // and a panic in run() is caught at this FFI boundary.
+    let _ = tracing_subscriber::fmt::try_init();
+    if let Err(error) = initialize_android_environment(app.vm_as_ptr(), app.activity_as_ptr()) {
+        eprintln!("Dune: Android storage initialization failed: {error}");
+    }
+    if let Err(error) =
+        unsafe { dune_android::initialize_jvm(app.vm_as_ptr(), app.activity_as_ptr()) }
+    {
+        eprintln!("Dune: Android JNI runtime initialization failed: {error}");
+    }
+    if let Err(error) = slint::android::init(app) {
+        eprintln!("Dune: Slint Android backend initialization failed: {error}");
+        return;
+    }
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)) {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => tracing::error!(%error, "Dune Android UI stopped"),
+        Err(panic) => {
+            let message = panic
+                .downcast_ref::<&str>()
+                .copied()
+                .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+                .unwrap_or("unknown panic");
+            eprintln!("Dune: Android UI panicked: {message}");
+        }
     }
 }
 
@@ -439,14 +474,30 @@ pub fn run() -> Result<(), slint::PlatformError> {
     seed_visual_fixtures(&store);
     #[cfg(not(feature = "dev-fixtures"))]
     let provider = {
+        let jumpjump_inner: Arc<dyn PublicConfigProvider> =
+            match JumpJumpPublicProvider::production() {
+                Ok(provider) => Arc::new(provider),
+                Err(error) => {
+                    tracing::warn!(%error, "JumpJump provider unavailable at startup");
+                    Arc::new(UnavailablePublicProvider("JumpJump"))
+                }
+            };
         let jumpjump = Arc::new(TrackedPublicProvider::new(
-            Arc::new(JumpJumpPublicProvider::production().expect("JumpJump provider")),
+            jumpjump_inner,
             "JumpJump",
             "JumpJump",
             &shared,
         ));
+        let lantern_inner: Arc<dyn PublicConfigProvider> =
+            match LanternPublicProvider::production() {
+                Ok(provider) => Arc::new(provider),
+                Err(error) => {
+                    tracing::warn!(%error, "Lantern provider unavailable at startup");
+                    Arc::new(UnavailablePublicProvider("Lantern"))
+                }
+            };
         let lantern = Arc::new(TrackedPublicProvider::new(
-            Arc::new(LanternPublicProvider::production().expect("Lantern provider")),
+            lantern_inner,
             "Lantern",
             "Lantern",
             &shared,
@@ -461,8 +512,13 @@ pub fn run() -> Result<(), slint::PlatformError> {
         &shared,
     )) as Arc<dyn PublicConfigProvider>;
     #[cfg(not(feature = "dev-fixtures"))]
-    let backend =
-        Arc::new(MezdBackend::production().expect("Mezd backend")) as Arc<dyn AccountBackend>;
+    let backend: Arc<dyn AccountBackend> = match MezdBackend::production() {
+        Ok(backend) => Arc::new(backend),
+        Err(error) => {
+            tracing::warn!(%error, "Mezd backend unavailable at startup");
+            Arc::new(dune_api::UnconfiguredBackend)
+        }
+    };
     #[cfg(feature = "dev-fixtures")]
     let backend =
         Arc::new(dune_api::fixtures::FixtureBackend::default()) as Arc<dyn AccountBackend>;
