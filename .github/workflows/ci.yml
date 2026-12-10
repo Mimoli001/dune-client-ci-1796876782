@@ -14,9 +14,9 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       DUNE_XRAY_PATH: ${{ github.workspace }}/third_party/xray/26.2.6/xray
-      DUNE_SINGBOX_PATH: ${{ github.workspace }}/third_party/sing-box/1.11.15/sing-box-v2ray
+      DUNE_SINGBOX_PATH: ${{ github.workspace }}/third_party/sing-box/1.11.15/sing-box
       DUNE_JUMPJUMP_XRAY_PATH: ${{ github.workspace }}/third_party/xray/26.2.6/xray
-      DUNE_JUMPJUMP_SINGBOX_PATH: ${{ github.workspace }}/third_party/sing-box/1.11.15/sing-box-v2ray
+      DUNE_JUMPJUMP_SINGBOX_PATH: ${{ github.workspace }}/third_party/sing-box/1.11.15/sing-box
       DUNE_MASTERDNSVPN_PATH: ${{ github.workspace }}/third_party/masterdnsvpn/masterdnsvpn-client
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
