@@ -1,0 +1,25 @@
+[package]
+name = "dune-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+async-trait.workspace = true
+dune-domain = { path = "../dune-domain" }
+dune-jumpjump = { path = "../dune-jumpjump" }
+dune-masterdnsvpn = { path = "../dune-masterdnsvpn" }
+dune-singbox = { path = "../dune-singbox" }
+dune-xray = { path = "../dune-xray" }
+jni = "0.21"
+libc = "0.2"
+reqwest.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tonic.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,483 @@
+import { ScrollView } from "std-widgets.slint";
+import { Motion, Palette } from "theme.slint";
+import { T } from "i18n.slint";
+import { RuleRow, PresetRow, ConnectionState } from "models.slint";
+import { Icon, IconKind, PageTitle, SectionTitle, MutedText, Panel, ActionButton, SegmentedControl, IconButton, TextBox } from "widgets.slint";
+
+component PresetChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> applied: false;
+    in property <bool> dark: false;
+    callback clicked;
+    forward-focus: focus;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.applied;
+    width: label.preferred-width + 24px;
+    height: 30.5px;
+    horizontal-stretch: 0;
+    border-radius: 15.25px;
+    border-width: 1px;
+    border-color: applied || touch.has-hover ? Palette.accent(dark) : Palette.line(dark);
+    background: Palette.surface(dark);
+    label := Text {
+        text: root.text;
+        color: root.applied || touch.has-hover ? Palette.accent-text(root.dark) : Palette.muted(root.dark);
+        font-size: 15px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    focus := FocusScope {
+        width: 0;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    if focus.has-focus: Rectangle { border-width: 2px; border-color: Palette.focus(root.dark); border-radius: 15px; }
+}
+
+component FlowRow inherits Rectangle {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> vpn: true;
+    in property <bool> live: false;
+    in property <bool> highlighted: false;
+    in property <float> animation-tick: 0;
+    in property <string> label;
+    in property <string> count-label;
+    in property <string> remainder-label: "";
+    in property <string> destination: "";
+    in property <IconKind> destination-icon: IconKind.globe;
+    height: 60px;
+    HorizontalLayout {
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 10px;
+        if !root.rtl: Rectangle {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Palette.line(root.dark);
+            background: Palette.background(root.dark);
+            Icon { kind: IconKind.monitor; icon-color: Palette.ink(root.dark); width: 18px; height: 18px; }
+        }
+        if root.rtl: Rectangle {
+            width: 38px;
+            height: 38px;
+            horizontal-stretch: 0;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: root.highlighted ? Palette.accent(root.dark) : Palette.line(root.dark);
+            background: root.highlighted ? Palette.accent(root.dark) : Palette.background(root.dark);
+            if root.destination != "": Text {
+                text: root.destination;
+                color: root.highlighted ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            if root.destination == "": Icon {
+                kind: root.destination-icon;
+                icon-color: root.highlighted ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
+                width: 18px;
+                height: 18px;
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+            MutedText {
+                dark: root.dark;
+                rtl: root.rtl;
+                y: 1px;
+                width: 100%;
+                text: root.label + "  " + root.count-label + root.remainder-label;
+                font-size: 12px;
+            }
+            for dash in 74: Rectangle {
+                x: dash * parent.width / 74;
+                y: 19px;
+                width: parent.width / 124;
+                height: 2px;
+                background: root.highlighted ? Palette.accent(root.dark) : Palette.line(root.dark);
+                opacity: 0.8;
+            }
+            for index in 3: Rectangle {
+                property <float> phase: Math.mod(root.animation-tick + index * 0.8, 2.4) / 2.4;
+                visible: (root.live && !Motion.reduced) || index == 0;
+                x: !root.live ? (root.rtl ? parent.width - 9px : 0) : root.rtl ? parent.width * (1 - phase) - 4.5px : parent.width * phase - 4.5px;
+                y: 14.5px;
+                width: 9px;
+                height: 9px;
+                border-radius: 4.5px;
+                background: root.vpn ? Palette.accent(root.dark) : Palette.upload(root.dark);
+                opacity: root.live && root.vpn ? Math.min(1, phase * 6) * Math.min(1, (1 - phase) * 6) : 1;
+            }
+        }
+        if root.rtl: Rectangle {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Palette.line(root.dark);
+            background: Palette.background(root.dark);
+            Icon { kind: IconKind.monitor; icon-color: Palette.ink(root.dark); width: 18px; height: 18px; }
+        }
+        if !root.rtl: Rectangle {
+            width: 38px;
+            height: 38px;
+            horizontal-stretch: 0;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: root.highlighted ? Palette.accent(root.dark) : Palette.line(root.dark);
+            background: root.highlighted ? Palette.accent(root.dark) : Palette.background(root.dark);
+            if root.destination != "": Text {
+                text: root.destination;
+                color: root.highlighted ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            if root.destination == "": Icon {
+                kind: root.destination-icon;
+                icon-color: root.highlighted ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
+                width: 18px;
+                height: 18px;
+            }
+            animate background, border-color { duration: Motion.duration(300); }
+        }
+    }
+}
+
+component RuleRowView inherits Rectangle {
+    in property <RuleRow> rule;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    callback route-changed(bool);
+    callback remove-requested;
+    min-height: root.compact ? 102px : 66.5px;
+    Rectangle { y: 0; height: 1px; background: Palette.line(root.dark); }
+    if !root.compact: HorizontalLayout {
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 14px;
+        if !root.rtl: Rectangle {
+            width: kind-label.preferred-width + 16px;
+            height: 32px;
+            horizontal-stretch: 0;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Palette.line(root.dark);
+            background: Palette.surface(root.dark);
+            kind-label := Text {
+                text: root.rule.kind == "site" ? T.tr("site", root.rtl) : T.tr("app", root.rtl);
+                color: Palette.ink(root.dark);
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        if root.rtl: IconButton { icon: IconKind.close; accessible-name: T.tr("removeRule", root.rtl); dark: root.dark; clicked => { root.remove-requested(); } }
+        if root.rtl: SegmentedControl {
+            small: true;
+            labels: [T.tr("direct", true), "VPN"];
+            selected-index: root.rule.use-vpn ? 1 : 0;
+            dark: root.dark;
+            rtl: root.rtl;
+            selected(index) => { root.route-changed(index == 1); }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.rule.name;
+            color: Palette.ink(root.dark);
+            font-size: 13px;
+            font-weight: 600;
+            horizontal-alignment: left;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if !root.rtl: SegmentedControl {
+            small: true;
+            labels: ["VPN", T.tr("direct", false)];
+            selected-index: root.rule.use-vpn ? 0 : 1;
+            dark: root.dark;
+            rtl: root.rtl;
+            selected(index) => { root.route-changed(index == 0); }
+        }
+        if !root.rtl: IconButton { icon: IconKind.close; accessible-name: T.tr("removeRule", root.rtl); dark: root.dark; clicked => { root.remove-requested(); } }
+        if root.rtl: Rectangle {
+            width: rtl-kind-label.preferred-width + 16px;
+            height: 32px;
+            horizontal-stretch: 0;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Palette.line(root.dark);
+            background: Palette.surface(root.dark);
+            rtl-kind-label := Text {
+                text: root.rule.kind == "site" ? T.tr("site", root.rtl) : T.tr("app", root.rtl);
+                color: Palette.ink(root.dark);
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    if root.compact: VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 7px;
+        HorizontalLayout {
+            spacing: 10px;
+            if root.rtl: IconButton { icon: IconKind.close; accessible-name: T.tr("removeRule", root.rtl); dark: root.dark; clicked => { root.remove-requested(); } }
+            Text {
+                horizontal-stretch: 1;
+                text: (root.rule.kind == "site" ? T.tr("site", root.rtl) : T.tr("app", root.rtl)) + "  ·  " + root.rule.name;
+                color: Palette.ink(root.dark);
+                font-weight: 600;
+                horizontal-alignment: root.rtl ? right : left;
+                overflow: elide;
+            }
+            if !root.rtl: IconButton { icon: IconKind.close; accessible-name: T.tr("removeRule", root.rtl); dark: root.dark; clicked => { root.remove-requested(); } }
+        }
+        SegmentedControl {
+            small: true;
+            labels: root.rtl ? [T.tr("direct", true), "VPN"] : ["VPN", T.tr("direct", false)];
+            selected-index: root.rtl ? (root.rule.use-vpn ? 1 : 0) : (root.rule.use-vpn ? 0 : 1);
+            dark: root.dark;
+            rtl: root.rtl;
+            selected(index) => { root.route-changed(root.rtl ? index == 1 : index == 0); }
+        }
+    }
+}
+
+export component RoutingPage inherits VerticalLayout {
+    property <float> reveal: 0;
+    init => { root.reveal = 1; }
+    opacity: root.reveal;
+    animate reveal { duration: Motion.duration(450); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    in property <length> page-title-size: 40px;
+    in property <ConnectionState> connection-state: ConnectionState.disconnected;
+    in property <float> animation-tick: 0;
+    in property <string> current-country-code: "--";
+    in property <int> vpn-rule-count: 0;
+    in property <int> direct-rule-count: 0;
+    in property <string> vpn-rule-count-label: "0";
+    in property <string> direct-rule-count-label: "0";
+    in property <bool> default-vpn: true;
+    in property <[PresetRow]> presets: [];
+    in property <[RuleRow]> rules: [];
+    in-out property <string> rule-draft;
+    in property <string> rule-suggestion: "";
+    in-out property <string> route-query;
+    in property <string> route-result: "";
+    in property <bool> route-result-visible: false;
+    in property <bool> route-result-vpn: false;
+    in property <bool> show-tun-warning: false;
+    callback default-route-changed(bool);
+    callback preset-selected(int);
+    callback rule-draft-changed(string);
+    callback add-rule(string, bool);
+    callback rule-route-changed(int, bool);
+    callback remove-rule(int);
+    callback route-query-changed(string);
+    spacing: 0;
+    PageTitle { dark: root.dark; rtl: root.rtl; compact: root.compact; title-size: root.page-title-size; parent-spacing: 0; text: T.tr("rt", root.rtl); }
+    MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("routD", root.rtl); }
+    Rectangle { height: 21px; }
+    Panel {
+        dark: root.dark;
+        height: 147px;
+        border-radius: 22px;
+        VerticalLayout {
+            x: 16px;
+            y: 14px;
+            width: parent.width - 32px;
+            FlowRow {
+                height: 58px;
+                dark: root.dark; rtl: root.rtl; vpn: true; live: root.connection-state == ConnectionState.connected;
+                highlighted: root.route-result-visible && root.route-result-vpn;
+                animation-tick: root.animation-tick; label: T.tr("viav", root.rtl);
+                count-label: root.vpn-rule-count-label;
+                remainder-label: (root.default-vpn ? " + " + T.tr("rest", root.rtl) : "") + (root.connection-state == ConnectionState.connected ? "" : " (" + T.tr("off", root.rtl) + ")");
+                destination: root.current-country-code;
+            }
+            Rectangle { height: 1px; background: Palette.line(root.dark); }
+            FlowRow {
+                height: 59px;
+                dark: root.dark; rtl: root.rtl; vpn: false; live: root.connection-state == ConnectionState.connected;
+                highlighted: root.route-result-visible && !root.route-result-vpn;
+                animation-tick: root.animation-tick; label: T.tr("direct", root.rtl);
+                count-label: root.direct-rule-count-label;
+                remainder-label: root.default-vpn ? "" : " + " + T.tr("rest", root.rtl);
+                destination-icon: IconKind.globe;
+            }
+        }
+    }
+    Rectangle { height: 18px; }
+    SectionTitle { dark: root.dark; rtl: root.rtl; text: T.tr("pres", root.rtl); }
+    Rectangle { height: 10px; }
+    ScrollView {
+        height: 30.5px;
+        content-width: preset-row.preferred-width;
+        content-height: 30.5px;
+        vertical-scrollbar-policy: always-off;
+        horizontal-scrollbar-policy: always-off;
+        preset-row := HorizontalLayout {
+            spacing: 8px;
+            for preset in root.presets: PresetChip {
+                text: (preset.applied ? "✓ " : "+ ") + (root.rtl ? preset.label-fa : preset.label-en);
+                dark: root.dark;
+                applied: preset.applied;
+                clicked => { root.preset-selected(preset.id); }
+            }
+        }
+    }
+    Rectangle { height: 18px; }
+    Panel {
+        dark: root.dark;
+        height: 174.5px;
+        add-content := VerticalLayout {
+            x: 18px;
+            y: 20px;
+            width: parent.width - 36px;
+            height: 132.5px;
+            spacing: 0;
+            Rectangle {
+                height: 56px;
+                TextBox {
+                    y: 6px;
+                    text <=> root.rule-draft;
+                    placeholder: T.tr("rph", root.rtl);
+                    accessible-name: T.tr("rph", root.rtl);
+                    dark: root.dark;
+                    edited(value) => { root.rule-draft-changed(value); }
+                }
+            }
+            Rectangle { height: 8px; }
+            MutedText { dark: root.dark; rtl: root.rtl; text: root.rule-suggestion; min-height: 20px; }
+            Rectangle { height: 6px; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: root.rtl ? end : start;
+                ActionButton { text: "+ VPN"; dark: root.dark; rtl: root.rtl; clicked => { root.add-rule(root.rule-draft, true); } }
+                ActionButton { text: "+ " + T.tr("direct", root.rtl); dark: root.dark; rtl: root.rtl; clicked => { root.add-rule(root.rule-draft, false); } }
+            }
+        }
+    }
+    Rectangle { height: 18px; }
+    SectionTitle { dark: root.dark; rtl: root.rtl; text: T.tr("rules", root.rtl); }
+    Rectangle { height: 10px; }
+    Panel {
+        dark: root.dark;
+        height: rules-content.preferred-height + 14px;
+        rules-content := VerticalLayout {
+            x: 18px;
+            y: 6px;
+            width: parent.width - 36px;
+            Rectangle {
+                min-height: root.compact ? 128px : 72.5px;
+                if !root.compact: HorizontalLayout {
+                    height: 100%;
+                    spacing: 12px;
+                    if root.rtl: SegmentedControl {
+                        width: 140px;
+                        labels: [T.tr("direct", true), "VPN"];
+                        selected-index: root.default-vpn ? 1 : 0;
+                        dark: root.dark; rtl: root.rtl;
+                        selected(index) => { root.default-route-changed(index == 1); }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Text { text: T.tr("rest", root.rtl); color: Palette.ink(root.dark); font-weight: 600; horizontal-alignment: root.rtl ? right : left; }
+                        MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("restD", root.rtl); }
+                    }
+                    if !root.rtl: SegmentedControl {
+                        width: 140px;
+                        labels: ["VPN", T.tr("direct", false)];
+                        selected-index: root.default-vpn ? 0 : 1;
+                        dark: root.dark; rtl: root.rtl;
+                        selected(index) => { root.default-route-changed(index == 0); }
+                    }
+                }
+                if root.compact: VerticalLayout {
+                    padding-top: 8px; padding-bottom: 8px; spacing: 8px;
+                    Text { text: T.tr("rest", root.rtl); color: Palette.ink(root.dark); font-weight: 600; horizontal-alignment: root.rtl ? right : left; }
+                    MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("restD", root.rtl); }
+                    SegmentedControl {
+                        labels: root.rtl ? [T.tr("direct", true), "VPN"] : ["VPN", T.tr("direct", false)];
+                        selected-index: root.rtl ? (root.default-vpn ? 1 : 0) : (root.default-vpn ? 0 : 1);
+                        dark: root.dark; rtl: root.rtl;
+                        selected(index) => { root.default-route-changed(root.rtl ? index == 1 : index == 0); }
+                    }
+                }
+            }
+            if root.rules.length == 0: Rectangle {
+                height: 52px;
+                MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("none", root.rtl); vertical-alignment: center; }
+            }
+            for rule in root.rules: RuleRowView {
+                rule: rule; dark: root.dark; rtl: root.rtl; compact: root.compact;
+                route-changed(value) => { root.rule-route-changed(rule.id, value); }
+                remove-requested => { root.remove-rule(rule.id); }
+            }
+        }
+    }
+    Rectangle { height: 18px; }
+    if root.show-tun-warning: MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("tunN", root.rtl); color: Palette.error(root.dark); }
+    SectionTitle { dark: root.dark; rtl: root.rtl; text: T.tr("chk", root.rtl); }
+    Rectangle { height: 10px; }
+    Panel {
+        dark: root.dark;
+        height: root.route-result-visible ? 138.5px : 98px;
+        query-content := VerticalLayout {
+            x: 18px; y: 20px; width: parent.width - 36px; spacing: 0;
+            Rectangle {
+                height: 56px;
+                TextBox {
+                    y: 6px;
+                    text <=> root.route-query;
+                    placeholder: T.tr("chkp", root.rtl);
+                    accessible-name: T.tr("chk", root.rtl);
+                    dark: root.dark;
+                    edited(value) => { root.route-query-changed(value); }
+                }
+            }
+            if root.route-result-visible: Rectangle { height: 10px; }
+            if root.route-result-visible: Rectangle {
+                height: 30px;
+                Rectangle {
+                    x: root.rtl ? parent.width - self.width : 0;
+                    width: result-text.preferred-width + 28px;
+                    height: 30px;
+                    border-radius: 15px;
+                    background: root.route-result-vpn ? Palette.accent(root.dark) : Palette.ink(root.dark);
+                    result-text := Text {
+                        text: root.route-result;
+                        color: root.route-result-vpn ? Palette.on-accent(root.dark) : Palette.background(root.dark);
+                        font-size: 13px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+    Rectangle { height: 18px; }
+}

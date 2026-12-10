@@ -1,0 +1,71 @@
+// Public data contracts shared by the Slint UI and the Rust bridge.
+// All values are supplied by the application; the UI never fabricates state.
+
+export enum AppPhase { login, syncing, ready }
+export enum Page { home, locations, routing, usage, profile, settings }
+export enum ConnectionState {
+    disconnected, preparing, connecting, connected, reconnecting,
+    switching, disconnecting, failed,
+}
+export enum AccountStatus { active, unlimited, expired, exhausted, unknown }
+export enum SyncStatus { pending, loaded, unchanged, empty, failed, not-attempted }
+export enum ThemePreference { light, dark, system }
+export enum Language { english, persian }
+
+export struct ServerRow {
+    id: int,
+    country-code: string,
+    city-en: string,
+    city-fa: string,
+    protocol: string,
+    ping-ms: int,
+    ping-label: string,
+    load-percent: int,
+    load-label: string,
+    load-known: bool,
+    is-private: bool,
+    is-testing: bool,
+}
+
+export struct RuleRow {
+    id: int,
+    name: string,
+    kind: string, // "site" or "app"
+    use-vpn: bool,
+}
+
+export struct UsageBar {
+    label: string,
+    download-gb: float,
+    upload-gb: float,
+    total-label: string,
+    // Normalized by Rust against the largest visible bar, in the range 0...1.
+    fraction: float,
+}
+
+export struct LogRow {
+    id: int,
+    location: string,
+    detail: string,
+    successful: bool,
+}
+
+export struct SessionRow {
+    id: int,
+    name: string,
+    last-active: string,
+    is-current: bool,
+}
+
+export struct SyncRow {
+    name: string,
+    status: SyncStatus,
+    detail: string,
+}
+
+export struct PresetRow {
+    id: int,
+    label-en: string,
+    label-fa: string,
+    applied: bool,
+}

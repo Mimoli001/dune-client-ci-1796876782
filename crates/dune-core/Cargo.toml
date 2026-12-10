@@ -1,0 +1,22 @@
+[package]
+name = "dune-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+dune-api = { path = "../dune-api" }
+dune-domain = { path = "../dune-domain" }
+dune-routing = { path = "../dune-routing" }
+dune-store = { path = "../dune-store" }
+dune-xray = { path = "../dune-xray" }
+parking_lot.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+dune-config = { path = "../dune-config" }

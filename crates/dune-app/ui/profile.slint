@@ -1,0 +1,484 @@
+import { Motion, Palette } from "theme.slint";
+import { T } from "i18n.slint";
+import { SessionRow, LogRow, AccountStatus } from "models.slint";
+import { Icon, IconKind, PageTitle, SectionTitle, MutedText, Panel, Chip, ActionButton, Field, ProgressRing, QuotaTrack } from "widgets.slint";
+
+component AccordionHeader inherits Rectangle {
+    in property <IconKind> icon;
+    in property <string> title;
+    in property <string> summary;
+    in property <bool> open: false;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    callback clicked;
+    forward-focus: focus;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.title + ", " + root.summary;
+    accessible-expandable: true;
+    accessible-expanded: root.open;
+    height: 70px;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 14px;
+        if !root.rtl: Rectangle {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: root.open ? Palette.accent(root.dark) : Palette.background(root.dark);
+            Icon {
+                kind: root.icon;
+                icon-color: root.open ? Palette.on-accent(root.dark) : Palette.accent-text(root.dark);
+                width: 20px;
+                height: 20px;
+            }
+            animate background { duration: Motion.duration(250); }
+        }
+        if root.rtl: Icon {
+            kind: IconKind.chevron;
+            icon-color: Palette.muted(root.dark);
+            width: 18px;
+            height: 18px;
+            transform-rotation: root.open ? 180deg : 0deg;
+            animate transform-rotation { duration: Motion.duration(300); }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.title;
+                color: Palette.ink(root.dark);
+                font-size: 15px;
+                font-weight: 600;
+                horizontal-alignment: root.rtl ? right : left;
+                overflow: elide;
+            }
+            MutedText { dark: root.dark; rtl: root.rtl; text: root.summary; overflow: elide; }
+        }
+        if !root.rtl: Icon {
+            kind: IconKind.chevron;
+            icon-color: Palette.muted(root.dark);
+            width: 18px;
+            height: 18px;
+            transform-rotation: root.open ? 180deg : 0deg;
+            animate transform-rotation { duration: Motion.duration(300); }
+        }
+        if root.rtl: Rectangle {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: root.open ? Palette.accent(root.dark) : Palette.background(root.dark);
+            Icon {
+                kind: root.icon;
+                icon-color: root.open ? Palette.on-accent(root.dark) : Palette.accent-text(root.dark);
+                width: 20px;
+                height: 20px;
+            }
+            animate background { duration: Motion.duration(250); }
+        }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    focus := FocusScope {
+        width: 0;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    if focus.has-focus: Rectangle { border-width: 2px; border-color: Palette.focus(root.dark); border-radius: 12px; }
+}
+
+component ProfileStat inherits VerticalLayout {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    in property <string> value;
+    in property <string> label;
+    alignment: center;
+    Text {
+        text: root.value;
+        color: Palette.ink(root.dark);
+        font-size: root.compact ? 17px : 20px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    MutedText { dark: root.dark; rtl: root.rtl; text: root.label; horizontal-alignment: center; }
+}
+
+component SessionView inherits Rectangle {
+    in property <SessionRow> session;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    callback revoke;
+    min-height: 62px;
+    Rectangle { y: 0; height: 1px; background: Palette.line(root.dark); }
+    HorizontalLayout {
+        padding-top: 8px; padding-bottom: 8px; spacing: 10px;
+        if root.rtl && root.session.is-current: Chip { text: T.tr("now", root.rtl); active: true; dark: root.dark; }
+        if root.rtl && !root.session.is-current: ActionButton {
+            text: T.tr("rev", root.rtl); dark: root.dark; rtl: root.rtl;
+            clicked => { root.revoke(); }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.session.name;
+                color: Palette.ink(root.dark);
+                font-weight: 600;
+                horizontal-alignment: root.rtl ? right : left;
+                overflow: elide;
+            }
+            MutedText {
+                dark: root.dark; rtl: root.rtl;
+                text: root.session.is-current ? T.tr("here", root.rtl) : root.session.last-active;
+                overflow: elide;
+            }
+        }
+        if !root.rtl && root.session.is-current: Chip { text: T.tr("now", root.rtl); active: true; dark: root.dark; }
+        if !root.rtl && !root.session.is-current: ActionButton {
+            text: T.tr("rev", root.rtl); dark: root.dark; rtl: root.rtl;
+            clicked => { root.revoke(); }
+        }
+    }
+}
+
+component LogRowView inherits Rectangle {
+    in property <LogRow> entry;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    height: 58px;
+    Rectangle { y: 0; height: 1px; background: Palette.line(root.dark); }
+    HorizontalLayout {
+        padding-top: 8px; padding-bottom: 8px;
+        if root.rtl: Rectangle {
+            width: 9px; height: 9px; border-radius: 5px;
+            background: root.entry.successful ? Palette.accent(root.dark) : Palette.error(root.dark);
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.entry.location; color: Palette.ink(root.dark); font-weight: 600; horizontal-alignment: root.rtl ? right : left; }
+            MutedText {
+                dark: root.dark; rtl: root.rtl;
+                text: root.entry.successful ? root.entry.detail : T.tr("failed", root.rtl);
+            }
+        }
+        if !root.rtl: Rectangle {
+            width: 9px; height: 9px; border-radius: 5px;
+            background: root.entry.successful ? Palette.accent(root.dark) : Palette.error(root.dark);
+        }
+    }
+}
+
+export component ProfilePage inherits VerticalLayout {
+    property <float> reveal: 0;
+    init => { root.reveal = 1; }
+    opacity: root.reveal;
+    animate reveal { duration: Motion.duration(450); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    in property <length> page-title-size: 40px;
+    in property <string> profile-name: "";
+    in property <string> profile-initial: "D";
+    in property <string> plan-name: "";
+    in property <AccountStatus> account-status: AccountStatus.unknown;
+    in property <string> account-status-label: "";
+    in property <string> member-since: "";
+    in property <string> quota-left: "0 GB";
+    in property <string> days-left: "0";
+    in property <int> session-count: 0;
+    in property <int> max-sessions: 5;
+    in property <string> session-count-label: "0/5";
+    in property <bool> sessions-known: false;
+    in property <float> quota-fraction: 0;
+    in property <string> cycle-used: "0 GB";
+    in property <float> cycle-download-fraction: 0;
+    in property <float> cycle-upload-fraction: 0;
+    in property <bool> cycle-direction-known: false;
+    in property <bool> cycle-usage-known: false;
+    in property <bool> quota-unlimited: false;
+    in property <string> subscription-link: "";
+    in property <string> masked-subscription-link: "";
+    in property <string> subscription-host: "";
+    in property <[SessionRow]> sessions: [];
+    in property <int> password-strength: 0;
+    in property <string> password-strength-label: "";
+    in property <string> password-error: "";
+    in property <[LogRow]> logs: [];
+    callback revoke-session(int);
+    callback end-other-sessions;
+    callback copy-subscription-link;
+    callback new-password-changed(string);
+    callback change-password(string, string, string);
+    callback sync-configs;
+    callback sign-out;
+    property <int> open-section: 0;
+    property <bool> show-subscription: false;
+    in-out property <string> current-password;
+    in-out property <string> new-password;
+    in-out property <string> confirm-password;
+    spacing: 14px;
+    PageTitle { dark: root.dark; rtl: root.rtl; compact: root.compact; title-size: root.page-title-size; parent-spacing: root.spacing; text: T.tr("prof", root.rtl); }
+    Panel {
+        dark: root.dark;
+        height: banner.preferred-height + 44px;
+        border-radius: 28px;
+        banner := VerticalLayout {
+            x: 20px; y: 22px; width: parent.width - 40px;
+            spacing: 9px;
+            Rectangle {
+                height: root.compact ? 110px : 128px;
+                ProgressRing {
+                    x: parent.width / 2 - self.width / 2;
+                    width: root.compact ? 110px : 128px;
+                    height: root.compact ? 110px : 128px;
+                    dark: root.dark;
+                    fraction: root.quota-fraction;
+                    accessible-name: T.tr("quota", root.rtl) + ": " + root.quota-left;
+                    Rectangle {
+                        x: parent.width / 2 - self.width / 2;
+                        y: parent.height / 2 - self.height / 2;
+                        width: root.compact ? 86px : 100px;
+                        height: root.compact ? 86px : 100px;
+                        border-radius: self.width / 2;
+                        background: Palette.accent(root.dark);
+                        Text {
+                            text: root.profile-initial;
+                            color: Palette.on-accent(root.dark);
+                            font-size: root.compact ? 34px : 40px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+            Text {
+                text: root.profile-name;
+                color: Palette.ink(root.dark);
+                font-size: 24px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 8px;
+                Chip { text: root.plan-name != "" ? root.plan-name : T.tr("unknown", root.rtl); active: root.account-status == AccountStatus.active || root.account-status == AccountStatus.unlimited; dark: root.dark; }
+                Chip { text: root.account-status-label; active: root.account-status == AccountStatus.active || root.account-status == AccountStatus.unlimited; error: root.account-status == AccountStatus.expired || root.account-status == AccountStatus.exhausted; dark: root.dark; }
+            }
+            MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("since", root.rtl) + " " + (root.member-since != "" ? root.member-since : T.tr("unknown", root.rtl)); horizontal-alignment: center; }
+            Rectangle {
+                height: 70px;
+                HorizontalLayout {
+                    ProfileStat { horizontal-stretch: 1; dark: root.dark; rtl: root.rtl; compact: root.compact; value: root.quota-left; label: T.tr("quota", root.rtl); }
+                    Rectangle { width: 1px; background: Palette.line(root.dark); }
+                    ProfileStat { horizontal-stretch: 1; dark: root.dark; rtl: root.rtl; compact: root.compact; value: root.days-left; label: T.tr("days", root.rtl); }
+                    Rectangle { width: 1px; background: Palette.line(root.dark); }
+                    ProfileStat { horizontal-stretch: 1; dark: root.dark; rtl: root.rtl; compact: root.compact; value: root.sessions-known ? root.session-count-label : T.tr("unknown", root.rtl); label: T.tr("sess", root.rtl); }
+                }
+                Rectangle { y: 0; height: 1px; background: Palette.line(root.dark); }
+            }
+        }
+    }
+    Panel {
+        dark: root.dark;
+        height: 70px + (root.open-section == 1 ? plan-body.preferred-height : 0px);
+        border-radius: 18px;
+        border-color: root.open-section == 1 ? Palette.accent(root.dark) : Palette.line(root.dark);
+        clip: true;
+        AccordionHeader {
+            icon: IconKind.card; title: T.tr("plan", root.rtl); summary: (root.plan-name != "" ? root.plan-name : T.tr("unknown", root.rtl)) + ", " + root.account-status-label;
+            open: root.open-section == 1; dark: root.dark; rtl: root.rtl;
+            clicked => { root.open-section = root.open-section == 1 ? 0 : 1; }
+        }
+        plan-body := VerticalLayout {
+            x: 16px; y: 70px; width: parent.width - 32px;
+            padding-bottom: 16px; spacing: 12px;
+            opacity: root.open-section == 1 ? 1 : 0;
+            visible: root.open-section == 1;
+            Rectangle { height: 1px; background: Palette.line(root.dark); }
+            HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("cycle", root.rtl); }
+                    Text { text: root.cycle-used; color: Palette.ink(root.dark); font-size: 28px; font-weight: 600; horizontal-alignment: root.rtl ? right : left; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("exp", root.rtl); }
+                    Text { text: root.days-left; color: Palette.ink(root.dark); font-size: 28px; font-weight: 600; horizontal-alignment: root.rtl ? right : left; }
+                }
+            }
+            if root.cycle-usage-known && !root.quota-unlimited: QuotaTrack { dark: root.dark; rtl: root.rtl; accessible-name: T.tr("cycle", root.rtl); download-fraction: root.cycle-download-fraction; upload-fraction: root.cycle-upload-fraction; }
+            if !root.cycle-usage-known: MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("unknownUsage", root.rtl); wrap: word-wrap; }
+            MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("renewUnavailable", root.rtl); wrap: word-wrap; }
+        }
+        animate height, border-color { duration: Motion.duration(350); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
+    Panel {
+        dark: root.dark;
+        height: 70px + (root.open-section == 2 ? sessions-body.preferred-height : 0px);
+        border-radius: 18px;
+        border-color: root.open-section == 2 ? Palette.accent(root.dark) : Palette.line(root.dark);
+        clip: true;
+        AccordionHeader {
+            icon: IconKind.monitor; title: T.tr("sess", root.rtl); summary: root.sessions-known ? root.session-count-label : T.tr("unknown", root.rtl);
+            open: root.open-section == 2; dark: root.dark; rtl: root.rtl;
+            clicked => { root.open-section = root.open-section == 2 ? 0 : 2; }
+        }
+        sessions-body := VerticalLayout {
+            x: 16px; y: 70px; width: parent.width - 32px;
+            padding-bottom: 16px; spacing: 10px;
+            opacity: root.open-section == 2 ? 1 : 0;
+            visible: root.open-section == 2;
+            Rectangle { height: 1px; background: Palette.line(root.dark); }
+            MutedText { dark: root.dark; rtl: root.rtl; text: root.sessions-known ? root.session-count-label : T.tr("unknown", root.rtl); }
+            if root.sessions.length == 0: MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("noSessions", root.rtl); }
+            for session in root.sessions: SessionView {
+                session: session; dark: root.dark; rtl: root.rtl; compact: root.compact;
+                revoke => { root.revoke-session(session.id); }
+            }
+            HorizontalLayout {
+                ActionButton { text: T.tr("endall", root.rtl); dark: root.dark; rtl: root.rtl; enabled: root.sessions.length > 1; clicked => { root.end-other-sessions(); } }
+            }
+        }
+        animate height, border-color { duration: Motion.duration(350); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
+    Panel {
+        dark: root.dark;
+        height: 70px + (root.open-section == 3 ? subscription-body.preferred-height : 0px);
+        border-radius: 18px;
+        border-color: root.open-section == 3 ? Palette.accent(root.dark) : Palette.line(root.dark);
+        clip: true;
+        AccordionHeader {
+            icon: IconKind.link; title: T.tr("sublink", root.rtl); summary: root.subscription-host;
+            open: root.open-section == 3; dark: root.dark; rtl: root.rtl;
+            clicked => { root.open-section = root.open-section == 3 ? 0 : 3; }
+        }
+        subscription-body := VerticalLayout {
+            x: 16px; y: 70px; width: parent.width - 32px;
+            padding-bottom: 16px; spacing: 10px;
+            opacity: root.open-section == 3 ? 1 : 0;
+            visible: root.open-section == 3;
+            Rectangle { height: 1px; background: Palette.line(root.dark); }
+            Text {
+                text: root.show-subscription ? root.subscription-link : root.masked-subscription-link;
+                color: Palette.muted(root.dark);
+                font-size: 13px;
+                horizontal-alignment: left;
+                overflow: elide;
+            }
+            MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("immutableSubscription", root.rtl); wrap: word-wrap; }
+            if !root.compact: HorizontalLayout {
+                spacing: 8px;
+                ActionButton { text: T.tr("copy", root.rtl); dark: root.dark; rtl: root.rtl; enabled: root.subscription-link != ""; clicked => { root.copy-subscription-link(); } }
+                ActionButton {
+                    text: root.show-subscription ? T.tr("hide", root.rtl) : T.tr("show", root.rtl);
+                    dark: root.dark; rtl: root.rtl; enabled: root.subscription-link != "";
+                    clicked => { root.show-subscription = !root.show-subscription; }
+                }
+            }
+            if root.compact: VerticalLayout {
+                spacing: 8px;
+                ActionButton { text: T.tr("copy", root.rtl); dark: root.dark; rtl: root.rtl; enabled: root.subscription-link != ""; clicked => { root.copy-subscription-link(); } }
+                ActionButton {
+                    text: root.show-subscription ? T.tr("hide", root.rtl) : T.tr("show", root.rtl);
+                    dark: root.dark; rtl: root.rtl; enabled: root.subscription-link != "";
+                    clicked => { root.show-subscription = !root.show-subscription; }
+                }
+            }
+        }
+        animate height, border-color { duration: Motion.duration(350); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
+    Panel {
+        dark: root.dark;
+        height: 70px + (root.open-section == 4 ? security-body.preferred-height : 0px);
+        border-radius: 18px;
+        border-color: root.open-section == 4 ? Palette.accent(root.dark) : Palette.line(root.dark);
+        clip: true;
+        AccordionHeader {
+            icon: IconKind.shield; title: T.tr("sec", root.rtl); summary: T.tr("cpw", root.rtl);
+            open: root.open-section == 4; dark: root.dark; rtl: root.rtl;
+            clicked => { root.open-section = root.open-section == 4 ? 0 : 4; }
+        }
+        security-body := VerticalLayout {
+            x: 16px; y: 70px; width: parent.width - 32px;
+            padding-bottom: 16px; spacing: 10px;
+            opacity: root.open-section == 4 ? 1 : 0;
+            visible: root.open-section == 4;
+            Rectangle { height: 1px; background: Palette.line(root.dark); }
+            Text { text: T.tr("tfa", root.rtl); color: Palette.ink(root.dark); font-weight: 600; horizontal-alignment: root.rtl ? right : left; }
+            MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("twoFactorUnavailable", root.rtl); wrap: word-wrap; }
+            Rectangle { height: 1px; background: Palette.line(root.dark); }
+            Text { text: T.tr("cpw", root.rtl); color: Palette.ink(root.dark); font-weight: 600; horizontal-alignment: root.rtl ? right : left; }
+            Field {
+                label: T.tr("curp", root.rtl); password: true; dark: root.dark; rtl: root.rtl;
+                text <=> root.current-password;
+            }
+            Field {
+                label: T.tr("newp", root.rtl); password: true; dark: root.dark; rtl: root.rtl;
+                text <=> root.new-password;
+                edited(value) => { root.new-password-changed(value); }
+            }
+            Rectangle {
+                height: 6px; border-radius: 3px; background: Palette.line(root.dark); clip: true;
+                Rectangle {
+                    width: parent.width * root.password-strength / 4;
+                    height: 100%;
+                    background: root.password-strength < 2 ? Palette.error(root.dark) : root.password-strength < 4 ? Palette.accent(root.dark) : Palette.upload(root.dark);
+                    animate width, background { duration: Motion.duration(250); }
+                }
+            }
+            MutedText {
+                dark: root.dark; rtl: root.rtl;
+                text: root.password-error != "" ? root.password-error : root.password-strength-label;
+                color: root.password-error != "" ? Palette.error(root.dark) : Palette.muted(root.dark);
+            }
+            Field {
+                label: T.tr("conp", root.rtl); password: true; dark: root.dark; rtl: root.rtl;
+                text <=> root.confirm-password;
+            }
+            ActionButton {
+                text: T.tr("cpw", root.rtl); primary: true; dark: root.dark; rtl: root.rtl;
+                clicked => { root.change-password(root.current-password, root.new-password, root.confirm-password); }
+            }
+        }
+        animate height, border-color { duration: Motion.duration(350); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
+    Panel {
+        dark: root.dark;
+        height: 70px + (root.open-section == 5 ? logs-body.preferred-height : 0px);
+        border-radius: 18px;
+        border-color: root.open-section == 5 ? Palette.accent(root.dark) : Palette.line(root.dark);
+        clip: true;
+        AccordionHeader {
+            icon: IconKind.history; title: T.tr("logh", root.rtl); summary: root.logs.length > 0 ? root.logs[0].location : "";
+            open: root.open-section == 5; dark: root.dark; rtl: root.rtl;
+            clicked => { root.open-section = root.open-section == 5 ? 0 : 5; }
+        }
+        logs-body := VerticalLayout {
+            x: 16px; y: 70px; width: parent.width - 32px;
+            padding-bottom: 16px;
+            opacity: root.open-section == 5 ? 1 : 0;
+            visible: root.open-section == 5;
+            Rectangle { height: 1px; background: Palette.line(root.dark); }
+            if root.logs.length == 0: MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("noLogs", root.rtl); }
+            for entry in root.logs: LogRowView { entry: entry; dark: root.dark; rtl: root.rtl; }
+        }
+        animate height, border-color { duration: Motion.duration(350); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        ActionButton { text: T.tr("sync", root.rtl); dark: root.dark; rtl: root.rtl; clicked => { root.sync-configs(); } }
+        ActionButton { text: T.tr("out", root.rtl); dark: root.dark; rtl: root.rtl; clicked => { root.sign-out(); } }
+    }
+}

@@ -1,0 +1,15 @@
+Dune
+Copyright 2026 Dune contributors
+
+This application uses independent Rust code and the following separately built upstream components:
+
+- Xray-core (XTLS), Mozilla Public License 2.0. Its unmodified binary and license are fetched by scripts/fetch-xray.sh.
+- sing-box (SagerNet), GPL-3.0-or-later. Source and build recipe are pinned by scripts/build-sing-box.sh.
+- Slint (SixtyFPS), used by Dune under its GPL-3.0-only licensing option; alternative upstream commercial licenses are available.
+- Schibsted Grotesk and Vazirmatn, SIL Open Font License 1.1. Font license files are bundled beside the fonts.
+
+Lantern/radiance/lantern-box public source was used as protocol and behavior documentation. No upstream source file is included in this repository. Lantern itself is GPL-3.0; its configuration API is used through its documented public client contract.
+
+JumpJump interoperability uses independently recovered protocol behavior from the official Android and Windows applications. No JumpJump application binary or source file is included in this repository.
+
+When distributing binaries, include the corresponding source and build scripts for every GPL component, including the exact sing-box revision and build tags.

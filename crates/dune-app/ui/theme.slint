@@ -1,0 +1,23 @@
+// Exact colour roles from Dune-V2Ray-client-ui.html.
+export global Palette {
+    public pure function background(dark: bool) -> color { return dark ? #0d1415 : #e9edee; }
+    public pure function surface(dark: bool) -> color { return dark ? #141d1e : #f6f8f8; }
+    public pure function ink(dark: bool) -> color { return dark ? #e7eeee : #14201f; }
+    public pure function muted(dark: bool) -> color { return dark ? #8a9a9a : #5d6b6b; }
+    public pure function line(dark: bool) -> color { return dark ? #243032 : #cdd7d7; }
+    public pure function accent(dark: bool) -> color { return #dea584; }
+    public pure function on-accent(dark: bool) -> color { return #2a1608; }
+    public pure function accent-text(dark: bool) -> color { return dark ? #dea584 : #79401f; }
+    public pure function upload(dark: bool) -> color { return dark ? #83bdb7 : #356d68; }
+    // Normal-sized text and 2px focus indicators retain at least 4.5:1 / 3:1
+    // contrast against their corresponding surfaces in both themes.
+    public pure function error(dark: bool) -> color { return dark ? #ff9b94 : #9f302b; }
+    public pure function focus(dark: bool) -> color { return dark ? #ffd0b2 : #006b60; }
+}
+
+export global Motion {
+    in-out property <bool> reduced: false;
+    public pure function duration(milliseconds: int) -> duration {
+        return root.reduced ? 0ms : milliseconds * 1ms;
+    }
+}

@@ -1,0 +1,158 @@
+import { Motion, Palette } from "theme.slint";
+import { T } from "i18n.slint";
+import { Page } from "models.slint";
+import { Icon, IconKind, DuneLogo } from "widgets.slint";
+
+component NavButton inherits Rectangle {
+    in property <Page> page;
+    in property <Page> current-page;
+    in property <IconKind> icon;
+    in property <string> label;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    callback navigate(Page);
+    property <bool> selected: page == current-page;
+    forward-focus: focus;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    height: compact ? 58px : 44px;
+    min-width: 0;
+    border-radius: 10px;
+    background: selected ? Palette.accent(dark) : !compact && touch.has-hover ? Palette.surface(dark) : transparent;
+    if !root.compact: HorizontalLayout {
+        padding-left: 12px; padding-right: 12px; spacing: 12px;
+        if !root.rtl: Icon {
+            kind: root.icon;
+            icon-color: root.selected ? Palette.on-accent(root.dark) : touch.has-hover ? Palette.ink(root.dark) : Palette.muted(root.dark);
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: root.selected ? Palette.on-accent(root.dark) : touch.has-hover ? Palette.ink(root.dark) : Palette.muted(root.dark);
+            font-size: 15px;
+            font-weight: root.selected ? 600 : 400;
+            horizontal-alignment: root.rtl ? right : left;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.rtl: Icon {
+            kind: root.icon;
+            icon-color: root.selected ? Palette.on-accent(root.dark) : touch.has-hover ? Palette.ink(root.dark) : Palette.muted(root.dark);
+        }
+    }
+    if root.compact: VerticalLayout {
+        padding-top: 6px; padding-bottom: 5px; spacing: 2px;
+        HorizontalLayout {
+            alignment: center;
+            Icon {
+                kind: root.icon;
+                icon-color: root.selected ? Palette.on-accent(root.dark) : Palette.muted(root.dark);
+                width: 21px; height: 21px;
+            }
+        }
+        Text {
+            text: root.label;
+            color: root.selected ? Palette.on-accent(root.dark) : Palette.muted(root.dark);
+            font-size: 10.5px;
+            font-weight: root.selected ? 600 : 400;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.navigate(root.page); } }
+    focus := FocusScope {
+        width: 0;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.navigate(root.page);
+                return accept;
+            }
+            reject
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-radius: 10px;
+        border-width: 2px;
+        border-color: Palette.focus(root.dark);
+    }
+    animate background { duration: Motion.duration(220); }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <Page> current-page;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    callback navigate(Page);
+    width: 212px;
+    background: Palette.background(dark);
+    VerticalLayout {
+        padding-left: 12px; padding-right: 12px; padding-top: 22px; padding-bottom: 22px;
+        spacing: 4px;
+        HorizontalLayout {
+            height: 58px;
+            padding-left: 10px; padding-right: 10px; spacing: 10px;
+            Rectangle {
+                width: 34px; height: 34px; border-radius: 17px; background: Palette.accent(root.dark);
+                DuneLogo { width: 20px; height: 20px; logo-color: Palette.on-accent(root.dark); }
+            }
+            Text {
+                text: "Dune";
+                color: Palette.ink(root.dark);
+                font-size: 20px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+        }
+        NavButton { page: Page.home; current-page: root.current-page; icon: IconKind.power; label: T.tr("home", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { page: Page.locations; current-page: root.current-page; icon: IconKind.globe; label: T.tr("loc", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { page: Page.routing; current-page: root.current-page; icon: IconKind.route; label: T.tr("rt", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { page: Page.usage; current-page: root.current-page; icon: IconKind.chart; label: T.tr("usage", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { page: Page.profile; current-page: root.current-page; icon: IconKind.user; label: T.tr("prof", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { page: Page.settings; current-page: root.current-page; icon: IconKind.settings; label: T.tr("set", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        Rectangle { vertical-stretch: 1; }
+    }
+    Rectangle {
+        x: root.rtl ? 0 : parent.width - 1px;
+        width: 1px;
+        background: Palette.line(root.dark);
+    }
+    animate background { duration: Motion.duration(350); }
+}
+
+export component BottomNavigation inherits Rectangle {
+    in property <Page> current-page;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    callback navigate(Page);
+    height: 66px;
+    background: Palette.background(dark);
+    Rectangle { y: 0; height: 1px; background: Palette.line(root.dark); }
+    if !root.rtl: HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.home; current-page: root.current-page; icon: IconKind.power; label: T.tr("home", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.locations; current-page: root.current-page; icon: IconKind.globe; label: T.tr("loc", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.routing; current-page: root.current-page; icon: IconKind.route; label: T.tr("rt", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.usage; current-page: root.current-page; icon: IconKind.chart; label: T.tr("usage", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.profile; current-page: root.current-page; icon: IconKind.user; label: T.tr("prof", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.settings; current-page: root.current-page; icon: IconKind.settings; label: T.tr("set", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+    }
+    if root.rtl: HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.settings; current-page: root.current-page; icon: IconKind.settings; label: T.tr("set", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.profile; current-page: root.current-page; icon: IconKind.user; label: T.tr("prof", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.usage; current-page: root.current-page; icon: IconKind.chart; label: T.tr("usage", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.routing; current-page: root.current-page; icon: IconKind.route; label: T.tr("rt", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.locations; current-page: root.current-page; icon: IconKind.globe; label: T.tr("loc", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+        NavButton { horizontal-stretch: 1; compact: true; page: Page.home; current-page: root.current-page; icon: IconKind.power; label: T.tr("home", root.rtl); dark: root.dark; rtl: root.rtl; navigate(page) => { root.navigate(page); } }
+    }
+    animate background { duration: Motion.duration(350); }
+}

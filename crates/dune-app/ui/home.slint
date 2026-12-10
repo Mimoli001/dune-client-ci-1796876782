@@ -1,0 +1,493 @@
+import { Motion, Palette } from "theme.slint";
+import { T } from "i18n.slint";
+import { ConnectionState } from "models.slint";
+import { Icon, IconKind, Chip, SegmentedControl, PageTitle, SectionTitle, MutedText, SpeedGraph, QuotaTrack } from "widgets.slint";
+
+component CountryCode inherits Rectangle {
+    in property <string> text;
+    in property <bool> dark: false;
+    in property <length> box-width: 46px;
+    width: box-width;
+    height: 32px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Palette.line(dark);
+    background: Palette.surface(dark);
+    Text {
+        text: root.text;
+        color: Palette.ink(root.dark);
+        font-size: 12px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component ServerSummary inherits HorizontalLayout {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <string> country-code: "--";
+    in property <string> city: "";
+    in property <int> ping-ms: 0;
+    in property <string> ping-label: "";
+    spacing: 12px;
+    alignment: center;
+    if !root.rtl: CountryCode { text: root.country-code; dark: root.dark; }
+    VerticalLayout {
+        alignment: center;
+        Text {
+            text: root.city;
+            color: Palette.ink(root.dark);
+            font-size: 15px;
+            font-weight: 600;
+            horizontal-alignment: root.rtl ? right : left;
+        }
+        MutedText {
+            dark: root.dark;
+            rtl: root.rtl;
+            text: T.tr("ping", root.rtl) + " " + root.ping-label;
+        }
+    }
+    if root.rtl: CountryCode { text: root.country-code; dark: root.dark; }
+}
+
+component PowerButton inherits Rectangle {
+    in property <ConnectionState> state: ConnectionState.disconnected;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    // Monotonic seconds from Rust. Only visual phase is derived from this value.
+    in property <float> animation-tick: 0;
+    callback clicked;
+    forward-focus: focus;
+    accessible-role: AccessibleRole.button;
+    accessible-label: T.tr("connectionToggle", root.rtl);
+    accessible-checkable: true;
+    accessible-checked: root.state == ConnectionState.connected || root.state == ConnectionState.reconnecting;
+    accessible-enabled: !root.busy;
+    width: 152px;
+    height: 152px;
+    property <bool> connected: state == ConnectionState.connected;
+    property <bool> reconnecting: state == ConnectionState.reconnecting;
+    property <bool> busy: state == ConnectionState.preparing || state == ConnectionState.connecting || state == ConnectionState.switching || state == ConnectionState.disconnecting;
+    property <bool> failed: state == ConnectionState.failed;
+    property <float> ripple-phase: Math.mod(animation-tick, 2.6) / 2.6;
+    if connected && !Motion.reduced: Rectangle {
+        property <length> size: 152px * (1 + root.ripple-phase * 0.75);
+        x: parent.width / 2 - size / 2;
+        y: parent.height / 2 - size / 2;
+        width: size;
+        height: size;
+        border-radius: size / 2;
+        border-width: 1.5px;
+        border-color: Palette.accent(root.dark);
+        opacity: 0.8 * (1 - root.ripple-phase);
+    }
+    if connected && !Motion.reduced: Rectangle {
+        property <float> phase: Math.mod(root.animation-tick + 1.3, 2.6) / 2.6;
+        property <length> size: 152px * (1 + phase * 0.75);
+        x: parent.width / 2 - size / 2;
+        y: parent.height / 2 - size / 2;
+        width: size;
+        height: size;
+        border-radius: size / 2;
+        border-width: 1.5px;
+        border-color: Palette.accent(root.dark);
+        opacity: 0.8 * (1 - phase);
+    }
+    if busy || reconnecting || failed: Rectangle {
+        width: 170px;
+        height: 170px;
+        transform-rotation: !Motion.reduced && (root.busy || root.reconnecting) ? root.animation-tick * 120deg : 0deg;
+        Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 170;
+            viewbox-height: 170;
+            commands: "M161 85 A76 76 0 1 0 9 85 A76 76 0 1 0 161 85";
+            fill: transparent;
+            stroke: root.failed ? Palette.error(root.dark) : Palette.accent(root.dark);
+            stroke-width: 1.5px;
+            stroke-dash-array: [4px, 5px];
+        }
+    }
+    button := Rectangle {
+        width: 152px;
+        height: 152px;
+        border-radius: 76px;
+        border-width: 1.5px;
+        border-color: focus.has-focus ? Palette.focus(root.dark) : root.connected ? Palette.accent(root.dark) : root.failed ? Palette.error(root.dark) : root.busy || root.reconnecting ? Palette.accent(root.dark) : Palette.ink(root.dark);
+        background: root.connected ? Palette.accent(root.dark) : Palette.surface(root.dark);
+        Icon {
+            kind: root.connected ? IconKind.check : root.failed ? IconKind.close : root.busy || root.reconnecting ? IconKind.refresh : IconKind.power;
+            icon-color: root.connected ? Palette.on-accent(root.dark) : root.failed ? Palette.error(root.dark) : Palette.ink(root.dark);
+            width: 52px;
+            height: 52px;
+            stroke-scale: 1.1;
+        }
+        animate background, border-color { duration: Motion.duration(350); }
+    }
+    TouchArea {
+        enabled: !root.busy;
+        mouse-cursor: root.busy ? default : pointer;
+        clicked => { root.clicked(); }
+    }
+    focus := FocusScope {
+        width: 0;
+        enabled: !root.busy;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+component ConnectionCard inherits Rectangle {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <ConnectionState> state: ConnectionState.disconnected;
+    in property <bool> auto-mode: true;
+    in property <float> animation-tick: 0;
+    in property <length> big-text-size: 32px;
+    in property <string> elapsed: "00:00:00";
+    in property <string> next-rotation: "--:--";
+    in property <string> country-code: "--";
+    in property <string> city: "";
+    in property <int> ping-ms: 0;
+    in property <string> ping-label: "";
+    callback toggle-connection;
+    callback mode-changed(bool);
+    height: content.preferred-height + 64px;
+    border-width: 1px;
+    border-color: Palette.line(dark);
+    border-radius: 32px;
+    background: transparent;
+    clip: true;
+    for index in 8: Rectangle {
+        property <length> diameter: 54px + index * 54px;
+        x: parent.width / 2 - diameter / 2;
+        y: parent.height * 0.36 - diameter / 2;
+        width: diameter;
+        height: diameter;
+        border-radius: diameter / 2;
+        border-width: 1px;
+        border-color: Palette.line(root.dark);
+        background: transparent;
+        opacity: Math.max(0.08, 0.5 - index * 0.05);
+    }
+    content := VerticalLayout {
+        x: 21px;
+        y: 31px;
+        width: parent.width - 42px;
+        spacing: 16px;
+        alignment: start;
+        Rectangle {
+            height: 27.5px;
+            Chip {
+                x: parent.width / 2 - self.min-width / 2;
+                width: self.min-width;
+                dark: root.dark;
+                active: root.state == ConnectionState.connected;
+                error: root.state == ConnectionState.failed;
+                text: root.state == ConnectionState.failed ? T.tr("failed", root.rtl)
+                    : root.state == ConnectionState.connected ? T.tr("connected", root.rtl)
+                    : root.state == ConnectionState.reconnecting ? T.tr("reconnecting", root.rtl)
+                    : root.state == ConnectionState.switching ? T.tr("switching", root.rtl)
+                    : root.state == ConnectionState.disconnecting ? T.tr("disconnecting", root.rtl)
+                    : root.state == ConnectionState.preparing ? T.tr("preparing", root.rtl)
+                    : root.state == ConnectionState.connecting ? T.tr("connecting", root.rtl)
+                    : T.tr("off", root.rtl);
+            }
+        }
+        Rectangle {
+            height: 152px;
+            PowerButton {
+                x: parent.width / 2 - 76px;
+                y: 0;
+                dark: root.dark;
+                rtl: root.rtl;
+                state: root.state;
+                animation-tick: root.animation-tick;
+                clicked => { root.toggle-connection(); }
+            }
+        }
+        Text {
+            text: root.elapsed;
+            color: Palette.ink(root.dark);
+            font-size: root.big-text-size;
+            height: root.big-text-size * 1.15;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: top;
+        }
+        ServerSummary {
+            height: 42px;
+            dark: root.dark;
+            rtl: root.rtl;
+            country-code: root.country-code;
+            city: root.city;
+            ping-ms: root.ping-ms;
+            ping-label: root.ping-label;
+        }
+        Rectangle {
+            height: 44.5px;
+            SegmentedControl {
+                x: parent.width / 2 - self.width / 2;
+                labels: root.rtl ? [T.tr("manual", true), T.tr("auto", true)] : [T.tr("auto", false), T.tr("manual", false)];
+                selected-index: root.rtl ? (root.auto-mode ? 1 : 0) : (root.auto-mode ? 0 : 1);
+                dark: root.dark;
+                rtl: root.rtl;
+                selected(index) => { root.mode-changed(root.rtl ? index == 1 : index == 0); }
+            }
+        }
+        MutedText {
+            dark: root.dark;
+            rtl: root.rtl;
+            horizontal-alignment: center;
+            text: root.state == ConnectionState.failed ? T.tr("failD", root.rtl)
+                : root.state == ConnectionState.reconnecting ? T.tr("reconnectD", root.rtl)
+                : root.state == ConnectionState.switching ? T.tr("switchD", root.rtl)
+                : root.state == ConnectionState.disconnecting ? T.tr("disconnectD", root.rtl)
+                : root.auto-mode ? T.tr("autoD", root.rtl) + (root.state == ConnectionState.connected ? "\n" + T.tr("next", root.rtl) + " " + root.next-rotation : "")
+                : T.tr("manD", root.rtl);
+        }
+    }
+}
+
+component LiveSpeed inherits VerticalLayout {
+    alignment: start;
+    vertical-stretch: 0;
+    min-width: 0;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <length> big-text-size: 32px;
+    in property <string> download-speed: "0.0";
+    in property <string> upload-speed: "0.0";
+    in property <string> download-path: "";
+    in property <string> upload-path: "";
+    spacing: 0;
+    SectionTitle { dark: root.dark; rtl: root.rtl; text: T.tr("live", root.rtl); }
+    Rectangle { height: 10px; }
+    Rectangle {
+        height: 59.3px;
+        min-width: 0;
+        Rectangle {
+            x: root.rtl ? parent.width / 2 : 0;
+            width: parent.width / 2;
+            MutedText {
+                x: 0; y: 3px; width: parent.width; height: 19.5px;
+                dark: root.dark; rtl: root.rtl; text: T.tr("down", root.rtl);
+            }
+            download-value := Text {
+                x: 0; y: 20.5px; width: parent.width; height: root.big-text-size * 1.15;
+                text: root.download-speed; color: Palette.ink(root.dark);
+                font-size: root.big-text-size; font-weight: 600;
+                horizontal-alignment: root.rtl ? right : left;
+                vertical-alignment: top;
+            }
+            MutedText {
+                x: root.rtl ? Math.max(0px, parent.width - download-value.preferred-width - 52px) : Math.min(parent.width - 44px, download-value.preferred-width + 8px);
+                y: 38.5px; width: 44px; height: 19.5px;
+                dark: root.dark; rtl: root.rtl; text: "MB/s";
+            }
+        }
+        Rectangle {
+            x: root.rtl ? 0 : parent.width / 2;
+            width: parent.width / 2;
+            MutedText {
+                x: 0; y: 3px; width: parent.width; height: 19.5px;
+                dark: root.dark; rtl: root.rtl; text: T.tr("up", root.rtl);
+            }
+            upload-value := Text {
+                x: 0; y: 20.5px; width: parent.width; height: root.big-text-size * 1.15;
+                text: root.upload-speed; color: Palette.ink(root.dark);
+                font-size: root.big-text-size; font-weight: 600;
+                horizontal-alignment: root.rtl ? right : left;
+                vertical-alignment: top;
+            }
+            MutedText {
+                x: root.rtl ? Math.max(0px, parent.width - upload-value.preferred-width - 52px) : Math.min(parent.width - 44px, upload-value.preferred-width + 8px);
+                y: 38.5px; width: 44px; height: 19.5px;
+                dark: root.dark; rtl: root.rtl; text: "MB/s";
+            }
+        }
+    }
+    Rectangle { height: 12px; }
+    SpeedGraph { dark: root.dark; download-path: root.download-path; upload-path: root.upload-path; }
+}
+
+component CycleUsage inherits VerticalLayout {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <length> big-text-size: 32px;
+    in property <string> total-label: "0 GB";
+    in property <string> quota-label: "0 GB";
+    in property <string> download-label: "0 GB";
+    in property <string> upload-label: "0 GB";
+    in property <float> download-fraction: 0;
+    in property <float> upload-fraction: 0;
+    in property <string> days-left: "";
+    in property <bool> usage-known: false;
+    in property <bool> direction-known: false;
+    in property <bool> quota-unlimited: false;
+    spacing: 10px;
+    SectionTitle { dark: root.dark; rtl: root.rtl; text: T.tr("cycle", root.rtl); }
+    HorizontalLayout {
+        spacing: 7px;
+        Text { text: root.usage-known ? root.total-label : T.tr("unknown", root.rtl); color: Palette.ink(root.dark); font-size: root.big-text-size; font-weight: 600; }
+        if root.usage-known: MutedText { dark: root.dark; rtl: root.rtl; text: root.quota-unlimited ? T.tr("unlimited", root.rtl) : T.tr("of", root.rtl) + " " + root.quota-label; vertical-alignment: bottom; }
+    }
+    if root.usage-known && !root.quota-unlimited: QuotaTrack { dark: root.dark; rtl: root.rtl; accessible-name: T.tr("cycle", root.rtl); download-fraction: root.download-fraction; upload-fraction: root.upload-fraction; }
+    if root.usage-known && root.direction-known: HorizontalLayout {
+        spacing: 16px;
+        MutedText { dark: root.dark; rtl: root.rtl; text: "●  " + T.tr("down", root.rtl) + "  " + root.download-label; color: Palette.accent-text(root.dark); }
+        MutedText { dark: root.dark; rtl: root.rtl; text: "●  " + T.tr("up", root.rtl) + "  " + root.upload-label; color: Palette.upload(root.dark); }
+    }
+    if !root.usage-known: MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("unknownUsage", root.rtl); }
+    if root.usage-known && !root.direction-known: MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("directionUnknown", root.rtl); }
+    MutedText { dark: root.dark; rtl: root.rtl; text: root.days-left; }
+}
+
+component HomeSide inherits VerticalLayout {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <string> download-speed: "0.0";
+    in property <string> upload-speed: "0.0";
+    in property <string> download-path: "";
+    in property <string> upload-path: "";
+    in property <bool> show-account: false;
+    in property <length> big-text-size: 32px;
+    in property <string> cycle-total: "0 GB";
+    in property <string> cycle-quota: "0 GB";
+    in property <string> cycle-download: "0 GB";
+    in property <string> cycle-upload: "0 GB";
+    in property <float> cycle-download-fraction: 0;
+    in property <float> cycle-upload-fraction: 0;
+    in property <string> cycle-days-left: "";
+    in property <bool> cycle-usage-known: false;
+    in property <bool> cycle-direction-known: false;
+    in property <bool> quota-unlimited: false;
+    alignment: start;
+    vertical-stretch: 0;
+    spacing: 0;
+    LiveSpeed {
+        dark: root.dark; rtl: root.rtl; big-text-size: root.big-text-size;
+        download-speed: root.download-speed; upload-speed: root.upload-speed;
+        download-path: root.download-path; upload-path: root.upload-path;
+    }
+    Rectangle { height: 28.5px; }
+    Rectangle { height: 1px; background: Palette.line(root.dark); }
+    if root.show-account: Rectangle { height: 22px; }
+    if root.show-account: CycleUsage {
+        dark: root.dark; rtl: root.rtl; big-text-size: root.big-text-size;
+        total-label: root.cycle-total; quota-label: root.cycle-quota;
+        download-label: root.cycle-download; upload-label: root.cycle-upload;
+        download-fraction: root.cycle-download-fraction; upload-fraction: root.cycle-upload-fraction;
+        days-left: root.cycle-days-left;
+        usage-known: root.cycle-usage-known; direction-known: root.cycle-direction-known; quota-unlimited: root.quota-unlimited;
+    }
+}
+
+export component HomePage inherits VerticalLayout {
+    alignment: start;
+    property <float> reveal: 0;
+    init => { root.reveal = 1; }
+    opacity: root.reveal;
+    animate reveal { duration: Motion.duration(450); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    in property <bool> stacked: false;
+    // Supplied by the parent ScrollView, whose width is independent of page content.
+    in property <length> available-width: 800px;
+    in property <length> page-title-size: 40px;
+    in property <ConnectionState> state: ConnectionState.disconnected;
+    in property <bool> auto-mode: true;
+    in property <float> animation-tick: 0;
+    in property <length> big-text-size: 32px;
+    in property <string> elapsed: "00:00:00";
+    in property <string> next-rotation: "--:--";
+    in property <string> country-code: "--";
+    in property <string> city: "";
+    in property <int> ping-ms: 0;
+    in property <string> ping-label: "";
+    in property <string> download-speed: "0.0";
+    in property <string> upload-speed: "0.0";
+    in property <string> download-path: "";
+    in property <string> upload-path: "";
+    in property <bool> show-account: false;
+    in property <string> cycle-total: "0 GB";
+    in property <string> cycle-quota: "0 GB";
+    in property <string> cycle-download: "0 GB";
+    in property <string> cycle-upload: "0 GB";
+    in property <float> cycle-download-fraction: 0;
+    in property <float> cycle-upload-fraction: 0;
+    in property <string> cycle-days-left: "";
+    in property <bool> cycle-usage-known: false;
+    in property <bool> cycle-direction-known: false;
+    in property <bool> quota-unlimited: false;
+    callback toggle-connection;
+    callback mode-changed(bool);
+    spacing: 22px;
+    PageTitle {
+        dark: root.dark; rtl: root.rtl; compact: root.compact; title-size: root.page-title-size;
+        parent-spacing: root.spacing; text: T.tr("home", root.rtl);
+    }
+    if !root.stacked: HorizontalLayout {
+        spacing: 36px;
+        if root.rtl: HomeSide {
+            width: (root.available-width - 36px) * 0.488;
+            dark: root.dark; rtl: root.rtl; big-text-size: root.big-text-size;
+            download-speed: root.download-speed; upload-speed: root.upload-speed;
+            download-path: root.download-path; upload-path: root.upload-path; show-account: root.show-account;
+            cycle-total: root.cycle-total; cycle-quota: root.cycle-quota;
+            cycle-download: root.cycle-download; cycle-upload: root.cycle-upload;
+            cycle-download-fraction: root.cycle-download-fraction; cycle-upload-fraction: root.cycle-upload-fraction;
+            cycle-days-left: root.cycle-days-left;
+            cycle-usage-known: root.cycle-usage-known; cycle-direction-known: root.cycle-direction-known; quota-unlimited: root.quota-unlimited;
+        }
+        ConnectionCard {
+            width: (root.available-width - 36px) * 0.512;
+            dark: root.dark; rtl: root.rtl; state: root.state; auto-mode: root.auto-mode;
+            animation-tick: root.animation-tick; big-text-size: root.big-text-size;
+            elapsed: root.elapsed; next-rotation: root.next-rotation;
+            country-code: root.country-code; city: root.city; ping-ms: root.ping-ms; ping-label: root.ping-label;
+            toggle-connection => { root.toggle-connection(); }
+            mode-changed(value) => { root.mode-changed(value); }
+        }
+        if !root.rtl: HomeSide {
+            width: (root.available-width - 36px) * 0.488;
+            dark: root.dark; rtl: root.rtl; big-text-size: root.big-text-size;
+            download-speed: root.download-speed; upload-speed: root.upload-speed;
+            download-path: root.download-path; upload-path: root.upload-path; show-account: root.show-account;
+            cycle-total: root.cycle-total; cycle-quota: root.cycle-quota;
+            cycle-download: root.cycle-download; cycle-upload: root.cycle-upload;
+            cycle-download-fraction: root.cycle-download-fraction; cycle-upload-fraction: root.cycle-upload-fraction;
+            cycle-days-left: root.cycle-days-left;
+            cycle-usage-known: root.cycle-usage-known; cycle-direction-known: root.cycle-direction-known; quota-unlimited: root.quota-unlimited;
+        }
+    }
+    if root.stacked: VerticalLayout {
+        spacing: 26px;
+        ConnectionCard {
+            dark: root.dark; rtl: root.rtl; state: root.state; auto-mode: root.auto-mode;
+            animation-tick: root.animation-tick; big-text-size: root.big-text-size;
+            elapsed: root.elapsed; next-rotation: root.next-rotation;
+            country-code: root.country-code; city: root.city; ping-ms: root.ping-ms; ping-label: root.ping-label;
+            toggle-connection => { root.toggle-connection(); }
+            mode-changed(value) => { root.mode-changed(value); }
+        }
+        HomeSide {
+            dark: root.dark; rtl: root.rtl; big-text-size: root.big-text-size;
+            download-speed: root.download-speed; upload-speed: root.upload-speed;
+            download-path: root.download-path; upload-path: root.upload-path; show-account: root.show-account;
+            cycle-total: root.cycle-total; cycle-quota: root.cycle-quota;
+            cycle-download: root.cycle-download; cycle-upload: root.cycle-upload;
+            cycle-download-fraction: root.cycle-download-fraction; cycle-upload-fraction: root.cycle-upload-fraction;
+            cycle-days-left: root.cycle-days-left;
+            cycle-usage-known: root.cycle-usage-known; cycle-direction-known: root.cycle-direction-known; quota-unlimited: root.quota-unlimited;
+        }
+    }
+}

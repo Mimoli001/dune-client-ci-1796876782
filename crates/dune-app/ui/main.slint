@@ -1,0 +1,438 @@
+import "../assets/fonts/SchibstedGrotesk.ttf";
+import "../assets/fonts/Vazirmatn.ttf";
+
+import { ScrollView } from "std-widgets.slint";
+import { Motion, Palette } from "theme.slint";
+import { T } from "i18n.slint";
+import {
+    AppPhase, Page, ConnectionState, AccountStatus, SyncStatus, ThemePreference, Language,
+    ServerRow, RuleRow, UsageBar, LogRow, SessionRow, SyncRow, PresetRow,
+} from "models.slint";
+import { LoginPage, SyncPage } from "auth.slint";
+import { HomePage } from "home.slint";
+import { LocationsPage } from "locations.slint";
+import { RoutingPage } from "routing.slint";
+import { UsagePage } from "usage.slint";
+import { ProfilePage } from "profile.slint";
+import { SettingsPage } from "settings.slint";
+import { Sidebar, BottomNavigation } from "navigation.slint";
+import { PageTitle, Gate } from "widgets.slint";
+
+export {
+    AppPhase, Page, ConnectionState, AccountStatus, SyncStatus, ThemePreference, Language,
+    ServerRow, RuleRow, UsageBar, LogRow, SessionRow, SyncRow, PresetRow,
+} from "models.slint";
+
+export component AppWindow inherits Window {
+    title: "Dune";
+    min-width: 320px;
+    min-height: 480px;
+    preferred-width: 1180px;
+    preferred-height: 780px;
+    default-font-size: 15px;
+    default-font-family: root.rtl ? "Vazirmatn" : "Schibsted Grotesk";
+    background: Palette.background(root.dark);
+    init => { Motion.reduced = root.reduced-motion; }
+    changed reduced-motion => { Motion.reduced = root.reduced-motion; }
+
+    // ---- Application/session state (owned by Rust) ----
+    in-out property <AppPhase> phase: AppPhase.login;
+    in-out property <Page> current-page: Page.home;
+    in-out property <Language> language: Language.english;
+    in-out property <ThemePreference> theme: ThemePreference.system;
+    in property <bool> system-dark: false;
+    in property <bool> reduced-motion: false;
+    in property <bool> signed-in: false;
+    // Monotonic seconds supplied by Rust for visual phases only. No Xray state is derived from it.
+    in property <float> animation-tick: 0;
+    out property <bool> rtl: root.language == Language.persian;
+    out property <bool> dark: root.theme == ThemePreference.dark || (root.theme == ThemePreference.system && root.system-dark);
+    out property <bool> compact: root.width <= 760px;
+    out property <bool> stacked: root.width <= 900px;
+    out property <length> page-title-size: Math.min(40px, Math.max(28px, root.width * 0.044));
+    out property <length> big-text-size: Math.min(32px, Math.max(24px, root.width * 0.034));
+    in property <string> toast-text: "";
+    in property <bool> toast-visible: false;
+    in property <int> toast-generation: 0;
+
+    // ---- Login and real subscription synchronisation ----
+    in property <float> sync-progress: 0;
+    in property <bool> sync-indeterminate: true;
+    in property <[SyncRow]> synced-configs: [];
+    in property <bool> sync-results-available: false;
+    in property <string> auth-warning: "";
+    callback sign-in(string, string);
+    callback continue-public;
+    callback request-sign-in;
+    callback page-changed(Page);
+    callback language-changed(Language);
+    callback theme-changed(ThemePreference);
+
+    // ---- Home / live Xray state ----
+    in property <ConnectionState> connection-state: ConnectionState.disconnected;
+    in-out property <bool> auto-mode: true;
+    in property <string> connection-elapsed: "00:00:00";
+    in property <string> next-rotation: "--:--";
+    in property <string> current-country-code: "--";
+    in property <string> current-city-en: "";
+    in property <string> current-city-fa: "";
+    in property <int> current-ping-ms: 0;
+    in property <string> current-ping-label: "";
+    in property <string> download-speed: "0.0";
+    in property <string> upload-speed: "0.0";
+    // SVG path commands in a 240 x 64 viewbox, generated from actual sampled rates.
+    in property <string> download-graph-path: "";
+    in property <string> upload-graph-path: "";
+    in property <string> cycle-total: "0 GB";
+    in property <string> cycle-quota: "0 GB";
+    in property <string> cycle-download: "0 GB";
+    in property <string> cycle-upload: "0 GB";
+    in property <float> cycle-download-fraction: 0;
+    in property <float> cycle-upload-fraction: 0;
+    in property <string> cycle-days-left: "";
+    in property <bool> cycle-usage-known: false;
+    in property <bool> cycle-direction-known: false;
+    in property <bool> quota-unlimited: false;
+    callback toggle-connection;
+    callback connection-mode-changed(bool);
+
+    // ---- Locations ----
+    in property <[ServerRow]> servers: [];
+    in-out property <int> selected-server-id: -1;
+    in-out property <bool> locations-private-tab: false;
+    in property <int> public-server-count: 0;
+    in property <int> private-server-count: 0;
+    in property <int> total-server-count: 0;
+    in property <string> public-server-count-label: "0";
+    in property <string> private-server-count-label: "0";
+    in property <string> total-server-count-label: "0";
+    in property <string> best-server-city-en: "";
+    in property <string> best-server-city-fa: "";
+    in property <bool> locations-refreshing: false;
+    in property <bool> locations-testing: false;
+    callback location-tab-changed(bool);
+    callback auto-server-selected;
+    callback server-selected(int);
+    callback refresh-locations;
+    callback test-locations;
+
+    // ---- Routing ----
+    in property <[PresetRow]> routing-presets: [];
+    in-out property <[RuleRow]> rules: [];
+    in property <int> vpn-rule-count: 0;
+    in property <int> direct-rule-count: 0;
+    in property <string> vpn-rule-count-label: "0";
+    in property <string> direct-rule-count-label: "0";
+    in-out property <bool> default-vpn: true;
+    in-out property <string> rule-draft: "";
+    in property <string> rule-suggestion: "";
+    in-out property <string> route-query: "";
+    in property <string> route-result: "";
+    in property <bool> route-result-visible: false;
+    in property <bool> route-result-vpn: false;
+    in property <bool> show-tun-warning: false;
+    callback default-route-changed(bool);
+    callback routing-preset-selected(int);
+    callback rule-draft-changed(string);
+    callback add-rule(string, bool);
+    callback rule-route-changed(int, bool);
+    callback remove-rule(int);
+    callback route-query-changed(string);
+
+    // ---- Usage ----
+    in-out property <int> usage-range-days: 7;
+    in property <[UsageBar]> usage-bars: [];
+    in property <[UsageBar]> usage-history: [];
+    in property <string> usage-download-total: "0 GB";
+    in property <string> usage-upload-total: "0 GB";
+    in property <string> usage-combined-total: "0 GB";
+    callback usage-range-changed(int);
+
+    // ---- Profile ----
+    in property <string> profile-name: "";
+    in property <string> profile-initial: "D";
+    in property <string> plan-name: "";
+    in property <AccountStatus> account-status: AccountStatus.unknown;
+    in property <string> account-status-label: "";
+    in property <string> member-since: "";
+    in property <string> profile-quota-left: "0 GB";
+    in property <string> profile-days-left: "0";
+    in property <int> session-count: 0;
+    in property <int> max-sessions: 5;
+    in property <string> session-count-label: "0/5";
+    in property <bool> sessions-known: false;
+    in property <float> profile-quota-fraction: 0;
+    in property <string> profile-cycle-used: "0 GB";
+    in property <string> subscription-link: "";
+    in property <string> masked-subscription-link: "";
+    in property <string> subscription-host: "";
+    in property <[SessionRow]> sessions: [];
+    in property <int> password-strength: 0;
+    in property <string> password-strength-label: "";
+    in property <string> password-error: "";
+    in-out property <string> profile-current-password: "";
+    in-out property <string> profile-new-password: "";
+    in-out property <string> profile-confirm-password: "";
+    in property <[LogRow]> connection-logs: [];
+    callback revoke-session(int);
+    callback end-other-sessions;
+    callback copy-subscription-link;
+    callback new-password-changed(string);
+    callback change-password(string, string, string);
+    callback sync-configs;
+    callback sign-out;
+
+    // ---- Settings ----
+    in-out property <int> rotation-minutes: 15;
+    in-out property <string> preferred-protocol: "Auto";
+    in-out property <bool> tun-mode: true;
+    in-out property <bool> kill-switch: true;
+    in-out property <bool> bypass-lan: true;
+    in-out property <bool> start-on-login: false;
+    in property <bool> show-start-on-login: true;
+    in property <string> settings-error: "";
+    callback rotation-changed(int);
+    callback protocol-changed(string);
+    callback tunnel-mode-changed(bool);
+    callback kill-switch-changed(bool);
+    callback bypass-lan-changed(bool);
+    callback start-on-login-changed(bool);
+
+    if root.phase == AppPhase.login: LoginPage {
+        width: 100%;
+        height: 100%;
+        dark: root.dark;
+        rtl: root.rtl;
+        compact: root.compact;
+        warning: root.auth-warning;
+        sign-in(username, password) => { root.sign-in(username, password); }
+        continue-public => { root.continue-public(); }
+        language-changed(index) => {
+            root.language = index == 0 ? Language.english : Language.persian;
+            root.language-changed(root.language);
+        }
+    }
+
+    if root.phase == AppPhase.syncing: SyncPage {
+        width: 100%;
+        height: 100%;
+        dark: root.dark;
+        rtl: root.rtl;
+        progress: root.sync-progress;
+        indeterminate: root.sync-indeterminate;
+        configs: root.synced-configs;
+    }
+
+    if root.phase == AppPhase.ready && !root.compact: Sidebar {
+        x: root.rtl ? parent.width - 212px : 0;
+        y: 0;
+        height: 100%;
+        dark: root.dark;
+        rtl: root.rtl;
+        current-page: root.current-page;
+        navigate(page) => { root.current-page = page; root.page-changed(page); }
+    }
+
+    if root.phase == AppPhase.ready: page-scroll := ScrollView {
+        x: root.compact ? 0 : root.rtl ? 0 : 212px;
+        y: 0;
+        width: root.compact ? parent.width : parent.width - 212px;
+        height: 100%;
+        content-width: self.width;
+        content-height: content.preferred-height;
+        vertical-scrollbar-policy: always-off;
+        horizontal-scrollbar-policy: always-off;
+        content := VerticalLayout {
+            property <length> css-padding: Math.min(52px, Math.max(16px, root.width * 0.04));
+            padding-left: Math.max(root.compact ? 16px : css-padding, (page-scroll.width - 1040px) / 2);
+            padding-right: Math.max(root.compact ? 16px : css-padding, (page-scroll.width - 1040px) / 2);
+            padding-top: root.compact ? 22px : 34px;
+            padding-bottom: root.compact ? 110px : 48px;
+
+            if root.current-page == Page.home: HomePage {
+                dark: root.dark; rtl: root.rtl; compact: root.compact; stacked: root.stacked;
+                available-width: page-scroll.width - content.padding-left - content.padding-right;
+                page-title-size: root.page-title-size; big-text-size: root.big-text-size;
+                state: root.connection-state; auto-mode: root.auto-mode; animation-tick: root.animation-tick;
+                elapsed: root.connection-elapsed; next-rotation: root.next-rotation;
+                country-code: root.current-country-code;
+                city: root.rtl ? root.current-city-fa : root.current-city-en;
+                ping-ms: root.current-ping-ms; ping-label: root.current-ping-label;
+                download-speed: root.download-speed; upload-speed: root.upload-speed;
+                download-path: root.download-graph-path; upload-path: root.upload-graph-path;
+                show-account: root.signed-in;
+                cycle-total: root.cycle-total; cycle-quota: root.cycle-quota;
+                cycle-download: root.cycle-download; cycle-upload: root.cycle-upload;
+                cycle-download-fraction: root.cycle-download-fraction; cycle-upload-fraction: root.cycle-upload-fraction;
+                cycle-days-left: root.cycle-days-left;
+                cycle-usage-known: root.cycle-usage-known; cycle-direction-known: root.cycle-direction-known;
+                quota-unlimited: root.quota-unlimited;
+                toggle-connection => { root.toggle-connection(); }
+                mode-changed(value) => { root.auto-mode = value; root.connection-mode-changed(value); }
+            }
+
+            if root.current-page == Page.locations: LocationsPage {
+                dark: root.dark; rtl: root.rtl; compact: root.compact; page-title-size: root.page-title-size;
+                servers: root.servers; selected-server-id: root.selected-server-id; auto-mode: root.auto-mode;
+                private-tab: root.locations-private-tab;
+                public-count: root.public-server-count; private-count: root.private-server-count; total-count: root.total-server-count;
+                public-count-label: root.public-server-count-label; private-count-label: root.private-server-count-label; total-count-label: root.total-server-count-label;
+                signed-in: root.signed-in;
+                sync-results: root.synced-configs; sync-results-available: root.sync-results-available;
+                best-city: root.rtl ? root.best-server-city-fa : root.best-server-city-en;
+                refreshing: root.locations-refreshing; testing: root.locations-testing; animation-tick: root.animation-tick;
+                tab-changed(private) => {
+                    root.locations-private-tab = private;
+                    root.location-tab-changed(private);
+                    if private && !root.signed-in { root.request-sign-in(); }
+                }
+                auto-selected => { root.auto-mode = true; root.auto-server-selected(); }
+                server-selected(id) => { root.server-selected(id); }
+                refresh-requested => { root.refresh-locations(); }
+                test-requested => { root.test-locations(); }
+            }
+
+            if root.current-page == Page.routing: RoutingPage {
+                dark: root.dark; rtl: root.rtl; compact: root.compact; page-title-size: root.page-title-size;
+                connection-state: root.connection-state; animation-tick: root.animation-tick;
+                current-country-code: root.current-country-code;
+                vpn-rule-count: root.vpn-rule-count; direct-rule-count: root.direct-rule-count;
+                vpn-rule-count-label: root.vpn-rule-count-label; direct-rule-count-label: root.direct-rule-count-label;
+                default-vpn: root.default-vpn; presets: root.routing-presets; rules: root.rules;
+                rule-draft <=> root.rule-draft; rule-suggestion: root.rule-suggestion;
+                route-query <=> root.route-query; route-result: root.route-result;
+                route-result-visible: root.route-result-visible; route-result-vpn: root.route-result-vpn;
+                show-tun-warning: root.show-tun-warning;
+                default-route-changed(value) => { root.default-vpn = value; root.default-route-changed(value); }
+                preset-selected(id) => { root.routing-preset-selected(id); }
+                rule-draft-changed(value) => { root.rule-draft-changed(value); }
+                add-rule(value, vpn) => { root.add-rule(value, vpn); }
+                rule-route-changed(id, vpn) => { root.rule-route-changed(id, vpn); }
+                remove-rule(id) => { root.remove-rule(id); }
+                route-query-changed(value) => { root.route-query-changed(value); }
+            }
+
+            if root.current-page == Page.usage && root.signed-in: UsagePage {
+                dark: root.dark; rtl: root.rtl; compact: root.compact; page-title-size: root.page-title-size;
+                big-text-size: root.big-text-size;
+                range-days: root.usage-range-days; bars: root.usage-bars; history: root.usage-history;
+                download-total: root.usage-download-total; upload-total: root.usage-upload-total; combined-total: root.usage-combined-total;
+                range-changed(days) => { root.usage-range-days = days; root.usage-range-changed(days); }
+            }
+
+            if root.current-page == Page.profile && root.signed-in: ProfilePage {
+                dark: root.dark; rtl: root.rtl; compact: root.compact; page-title-size: root.page-title-size;
+                profile-name: root.profile-name; profile-initial: root.profile-initial; plan-name: root.plan-name;
+                account-status: root.account-status; account-status-label: root.account-status-label;
+                member-since: root.member-since; quota-left: root.profile-quota-left; days-left: root.profile-days-left;
+                session-count: root.session-count; max-sessions: root.max-sessions; session-count-label: root.session-count-label; sessions-known: root.sessions-known;
+                quota-fraction: root.profile-quota-fraction;
+                cycle-used: root.profile-cycle-used;
+                cycle-download-fraction: root.cycle-download-fraction; cycle-upload-fraction: root.cycle-upload-fraction;
+                cycle-direction-known: root.cycle-direction-known; cycle-usage-known: root.cycle-usage-known; quota-unlimited: root.quota-unlimited;
+                subscription-link: root.subscription-link; masked-subscription-link: root.masked-subscription-link;
+                subscription-host: root.subscription-host; sessions: root.sessions;
+                password-strength: root.password-strength; password-strength-label: root.password-strength-label; password-error: root.password-error;
+                current-password <=> root.profile-current-password;
+                new-password <=> root.profile-new-password;
+                confirm-password <=> root.profile-confirm-password;
+                logs: root.connection-logs;
+                revoke-session(id) => { root.revoke-session(id); }
+                end-other-sessions => { root.end-other-sessions(); }
+                copy-subscription-link => { root.copy-subscription-link(); }
+                new-password-changed(value) => { root.new-password-changed(value); }
+                change-password(current, new, confirmation) => { root.change-password(current, new, confirmation); }
+                sync-configs => { root.sync-configs(); }
+                sign-out => { root.sign-out(); }
+            }
+
+            if (root.current-page == Page.usage || root.current-page == Page.profile) && !root.signed-in: VerticalLayout {
+                spacing: 18px;
+                PageTitle {
+                    dark: root.dark; rtl: root.rtl; compact: root.compact; title-size: root.page-title-size; parent-spacing: 18px;
+                    text: root.current-page == Page.usage ? T.tr("usage", root.rtl) : T.tr("prof", root.rtl);
+                }
+                Gate {
+                    dark: root.dark; rtl: root.rtl;
+                    sign-in => { root.request-sign-in(); }
+                }
+            }
+
+            if root.current-page == Page.settings: SettingsPage {
+                dark: root.dark; rtl: root.rtl; compact: root.compact; page-title-size: root.page-title-size; theme: root.theme;
+                rotation-minutes: root.rotation-minutes; preferred-protocol: root.preferred-protocol; tun-mode: root.tun-mode;
+                kill-switch: root.kill-switch; bypass-lan: root.bypass-lan; start-on-login: root.start-on-login;
+                show-start-on-login: root.show-start-on-login; settings-error: root.settings-error;
+                theme-changed(index) => {
+                    root.theme = index == 0 ? ThemePreference.light : index == 1 ? ThemePreference.dark : ThemePreference.system;
+                    root.theme-changed(root.theme);
+                }
+                language-changed(index) => {
+                    root.language = index == 0 ? Language.english : Language.persian;
+                    root.language-changed(root.language);
+                }
+                rotation-changed(value) => { root.rotation-minutes = value; root.rotation-changed(value); }
+                protocol-changed(value) => { root.preferred-protocol = value; root.protocol-changed(value); }
+                tunnel-mode-changed(value) => { root.tun-mode = value; root.tunnel-mode-changed(value); }
+                kill-switch-changed(value) => { root.kill-switch = value; root.kill-switch-changed(value); }
+                bypass-lan-changed(value) => { root.bypass-lan = value; root.bypass-lan-changed(value); }
+                start-on-login-changed(value) => { root.start-on-login = value; root.start-on-login-changed(value); }
+            }
+        }
+    }
+
+    if root.phase == AppPhase.ready && root.compact: BottomNavigation {
+        x: 0;
+        y: parent.height - 66px;
+        width: 100%;
+        dark: root.dark;
+        rtl: root.rtl;
+        current-page: root.current-page;
+        navigate(page) => { root.current-page = page; root.page-changed(page); }
+    }
+
+    if root.phase != AppPhase.syncing && root.settings-error != "": Rectangle {
+        x: root.compact ? 12px : (root.rtl ? 12px : 224px);
+        y: 12px;
+        width: Math.min(parent.width - self.x - 12px, 620px);
+        height: 40px;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Palette.error(root.dark);
+        background: Palette.surface(root.dark);
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.settings-error;
+        Text {
+            x: 12px; width: parent.width - 24px;
+            text: root.settings-error;
+            color: Palette.error(root.dark);
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    toast := Rectangle {
+        x: parent.width / 2 - self.width / 2;
+        y: parent.height - (root.compact ? 92px : 24px) - self.height + (root.toast-visible ? 0px : 12px);
+        width: Math.min(parent.width * 0.9, toast-label.preferred-width + 36px);
+        height: 42px;
+        border-radius: 21px;
+        background: Palette.ink(root.dark);
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.toast-text;
+        opacity: root.toast-visible ? 1 : 0;
+        visible: root.toast-visible || self.opacity > 0.01;
+        toast-label := Text {
+            text: root.toast-text;
+            color: Palette.background(root.dark);
+            font-size: 13px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        animate opacity, y { duration: Motion.duration(350); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
+
+    animate background { duration: Motion.duration(400); }
+}

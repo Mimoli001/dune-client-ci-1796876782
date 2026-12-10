@@ -1,0 +1,22 @@
+[package]
+name = "dune-singbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+dune-domain = { path = "../dune-domain" }
+dune-config = { path = "../dune-config" }
+dune-routing = { path = "../dune-routing" }
+dune-xray = { path = "../dune-xray" }
+reqwest.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tempfile = "3.20"
+tonic.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+dune-api = { path = "../dune-api" }

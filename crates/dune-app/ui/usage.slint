@@ -1,0 +1,182 @@
+import { Motion, Palette } from "theme.slint";
+import { T } from "i18n.slint";
+import { UsageBar } from "models.slint";
+import { PageTitle, SectionTitle, MutedText, SegmentedControl, QuotaTrack } from "widgets.slint";
+
+component Stat inherits VerticalLayout {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    in property <length> big-text-size: 32px;
+    in property <string> label;
+    in property <string> value;
+    MutedText { dark: root.dark; rtl: root.rtl; text: root.label; }
+    Text {
+        text: root.value;
+        color: Palette.ink(root.dark);
+        font-size: root.compact ? 19px : root.big-text-size;
+        font-weight: 600;
+        horizontal-alignment: root.rtl ? right : left;
+        overflow: elide;
+    }
+}
+
+component UsageColumn inherits Rectangle {
+    in property <UsageBar> bar;
+    in property <bool> dark: false;
+    property <float> total: Math.max(0.0001, bar.download-gb + bar.upload-gb);
+    property <float> fraction: Math.min(1, Math.max(0, bar.fraction));
+    Rectangle {
+        x: 0;
+        y: parent.height * (1 - root.fraction);
+        width: 100%;
+        height: Math.max(1px, parent.height * root.fraction);
+        border-radius: 5px;
+        clip: true;
+        Rectangle {
+            x: 0; y: 0; width: 100%;
+            height: parent.height * root.bar.upload-gb / root.total;
+            background: Palette.upload(root.dark);
+        }
+        Rectangle {
+            x: 0;
+            y: parent.height * root.bar.upload-gb / root.total;
+            width: 100%;
+            height: parent.height * root.bar.download-gb / root.total;
+            background: Palette.accent(root.dark);
+        }
+        animate y, height { duration: Motion.duration(650); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
+}
+
+component HistoryRow inherits Rectangle {
+    in property <UsageBar> item;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    min-height: compact ? 86px : 50px;
+    Rectangle { y: 0; height: 1px; background: Palette.line(root.dark); }
+    if !root.compact: HorizontalLayout {
+        padding-top: 8px; padding-bottom: 8px; spacing: 14px;
+        Text {
+            width: 150px;
+            text: root.item.label;
+            color: Palette.ink(root.dark);
+            font-weight: 600;
+            horizontal-alignment: root.rtl ? right : left;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        QuotaTrack {
+            horizontal-stretch: 1;
+            dark: root.dark; rtl: root.rtl;
+            download-fraction: root.item.fraction * root.item.download-gb / Math.max(0.0001, root.item.download-gb + root.item.upload-gb);
+            upload-fraction: root.item.fraction * root.item.upload-gb / Math.max(0.0001, root.item.download-gb + root.item.upload-gb);
+        }
+        Text {
+            width: 84px;
+            text: root.item.total-label;
+            color: Palette.ink(root.dark);
+            font-size: 13px;
+            horizontal-alignment: root.rtl ? left : right;
+            vertical-alignment: center;
+        }
+    }
+    if root.compact: VerticalLayout {
+        padding-top: 8px; padding-bottom: 8px; spacing: 8px;
+        HorizontalLayout {
+            Text {
+                horizontal-stretch: 1;
+                text: root.item.label;
+                color: Palette.ink(root.dark);
+                font-weight: 600;
+                horizontal-alignment: root.rtl ? right : left;
+                overflow: elide;
+            }
+            Text { text: root.item.total-label; color: Palette.ink(root.dark); font-size: 13px; }
+        }
+        QuotaTrack {
+            dark: root.dark; rtl: root.rtl;
+            download-fraction: root.item.fraction * root.item.download-gb / Math.max(0.0001, root.item.download-gb + root.item.upload-gb);
+            upload-fraction: root.item.fraction * root.item.upload-gb / Math.max(0.0001, root.item.download-gb + root.item.upload-gb);
+        }
+    }
+}
+
+export component UsagePage inherits VerticalLayout {
+    property <float> reveal: 0;
+    init => { root.reveal = 1; }
+    opacity: root.reveal;
+    animate reveal { duration: Motion.duration(450); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    in property <length> page-title-size: 40px;
+    in property <length> big-text-size: 32px;
+    in property <int> range-days: 7;
+    in property <[UsageBar]> bars: [];
+    in property <[UsageBar]> history: [];
+    in property <string> download-total: "0 GB";
+    in property <string> upload-total: "0 GB";
+    in property <string> combined-total: "0 GB";
+    callback range-changed(int);
+    spacing: 18px;
+    PageTitle { dark: root.dark; rtl: root.rtl; compact: root.compact; title-size: root.page-title-size; parent-spacing: root.spacing; text: T.tr("usage", root.rtl); }
+    VerticalLayout {
+        padding-bottom: 20px;
+        HorizontalLayout {
+            spacing: 12px;
+            Stat { horizontal-stretch: 1; dark: root.dark; rtl: root.rtl; compact: root.compact; big-text-size: root.big-text-size; label: T.tr("down", root.rtl); value: root.download-total; }
+            Stat { horizontal-stretch: 1; dark: root.dark; rtl: root.rtl; compact: root.compact; big-text-size: root.big-text-size; label: T.tr("up", root.rtl); value: root.upload-total; }
+            Stat { horizontal-stretch: 1; dark: root.dark; rtl: root.rtl; compact: root.compact; big-text-size: root.big-text-size; label: T.tr("total", root.rtl); value: root.combined-total; }
+        }
+        Rectangle { height: 1px; background: Palette.line(root.dark); }
+    }
+    if !root.compact: HorizontalLayout {
+        height: 40px;
+        SegmentedControl {
+            labels: root.rtl ? [T.tr("d30", true), T.tr("d7", true)] : [T.tr("d7", false), T.tr("d30", false)];
+            selected-index: root.rtl ? (root.range-days == 30 ? 0 : 1) : (root.range-days == 30 ? 1 : 0);
+            dark: root.dark; rtl: root.rtl;
+            selected(index) => { root.range-changed(root.rtl ? (index == 0 ? 30 : 7) : (index == 0 ? 7 : 30)); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        MutedText {
+            dark: root.dark; rtl: root.rtl;
+            text: "●  " + T.tr("down", root.rtl) + "     ●  " + T.tr("up", root.rtl);
+            vertical-alignment: center;
+        }
+    }
+    if root.compact: VerticalLayout {
+        spacing: 8px;
+        SegmentedControl {
+            labels: root.rtl ? [T.tr("d30", true), T.tr("d7", true)] : [T.tr("d7", false), T.tr("d30", false)];
+            selected-index: root.rtl ? (root.range-days == 30 ? 0 : 1) : (root.range-days == 30 ? 1 : 0);
+            dark: root.dark; rtl: root.rtl;
+            selected(index) => { root.range-changed(root.rtl ? (index == 0 ? 30 : 7) : (index == 0 ? 7 : 30)); }
+        }
+        MutedText { dark: root.dark; rtl: root.rtl; text: "●  " + T.tr("down", root.rtl) + "     ●  " + T.tr("up", root.rtl); }
+    }
+    if root.bars.length == 0: MutedText { dark: root.dark; rtl: root.rtl; text: T.tr("noUsage", root.rtl); }
+    Rectangle {
+        height: root.bars.length == 0 ? 0px : 210px;
+        visible: root.bars.length > 0;
+        HorizontalLayout {
+            spacing: root.compact ? 3px : 7px;
+            for bar in root.bars: UsageColumn { horizontal-stretch: 1; bar: bar; dark: root.dark; }
+        }
+    }
+    if root.range-days == 7: HorizontalLayout {
+        spacing: 3px;
+        for bar in root.bars: MutedText {
+            horizontal-stretch: 1;
+            dark: root.dark; rtl: root.rtl;
+            text: bar.label;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+    Rectangle { height: 8px; }
+    SectionTitle { dark: root.dark; rtl: root.rtl; text: T.tr("hist", root.rtl); }
+    for item in root.history: HistoryRow { item: item; dark: root.dark; rtl: root.rtl; compact: root.compact; }
+}

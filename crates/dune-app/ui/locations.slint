@@ -1,0 +1,404 @@
+import { Motion, Palette } from "theme.slint";
+import { T } from "i18n.slint";
+import { ServerRow, SyncRow } from "models.slint";
+import { Icon, IconKind, PageTitle, MutedText, ActionButton, LoadBar, SignalBars, SyncResults } from "widgets.slint";
+
+component LocationTab inherits Rectangle {
+    in property <string> text;
+    in property <int> count: 0;
+    in property <string> count-label: "0";
+    in property <bool> selected: false;
+    in property <bool> locked: false;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    callback clicked;
+    forward-focus: focus;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.text + " " + root.count-label + (root.locked ? " " + T.tr("privateLocked", root.rtl) : "");
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-enabled: true;
+    height: 46px;
+    background: transparent;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        if root.locked: Icon { kind: IconKind.lock; icon-color: root.selected ? Palette.ink(root.dark) : Palette.muted(root.dark); width: 16px; height: 16px; }
+        Text {
+            text: root.text;
+            color: root.selected ? Palette.ink(root.dark) : Palette.muted(root.dark);
+            font-size: 15px;
+            font-weight: root.selected ? 600 : 400;
+            vertical-alignment: center;
+        }
+        Text { text: root.count-label; color: Palette.muted(root.dark); font-size: 13px; vertical-alignment: center; }
+    }
+    Rectangle {
+        y: parent.height - 3px;
+        x: parent.width * 0.18;
+        width: parent.width * 0.64;
+        height: 3px;
+        border-radius: 2px;
+        background: Palette.accent(root.dark);
+        opacity: root.selected ? 1 : 0;
+        animate opacity { duration: Motion.duration(250); }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    focus := FocusScope {
+        width: 0;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-width: 2px;
+        border-color: Palette.focus(root.dark);
+    }
+}
+
+component CountryBadge inherits Rectangle {
+    in property <string> text;
+    in property <bool> dark: false;
+    in property <length> badge-width: 46px;
+    width: badge-width;
+    height: 32px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Palette.line(dark);
+    background: Palette.surface(dark);
+    Text {
+        text: root.text;
+        color: Palette.ink(root.dark);
+        font-size: 12px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component ServerMetrics inherits HorizontalLayout {
+    in property <ServerRow> server;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    spacing: root.compact ? 10px : 14px;
+    if !root.compact && root.server.load-known: LoadBar { dark: root.dark; rtl: root.rtl; percent: root.server.load-percent; accessible-name: T.tr("load", root.rtl) + " " + root.server.load-label; }
+    if !root.compact && !root.server.load-known: MutedText { dark: root.dark; rtl: root.rtl; text: "—"; width: 54px; horizontal-alignment: center; }
+    SignalBars { dark: root.dark; ping-ms: root.server.ping-ms; }
+    Text {
+        width: 58px;
+        text: root.server.is-testing ? "···" : root.server.ping-label;
+        color: Palette.muted(root.dark);
+        font-size: 13px;
+        horizontal-alignment: root.rtl ? left : right;
+        vertical-alignment: center;
+    }
+}
+
+export component ServerRowView inherits Rectangle {
+    in property <ServerRow> server;
+    in property <bool> selected: false;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    in property <bool> refreshing: false;
+    in property <float> animation-tick: 0;
+    callback clicked;
+    forward-focus: focus;
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: (root.rtl ? root.server.city-fa : root.server.city-en) + ", " + root.server.protocol + ", " + root.server.ping-label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    height: 62px;
+    background: selected || touch.has-hover ? Palette.surface(dark) : transparent;
+    opacity: refreshing && !Motion.reduced ? 0.65 + 0.2 * Math.sin(animation-tick * 5 * 1rad) : 1;
+    Rectangle {
+        x: root.rtl ? parent.width - 3px : 0;
+        width: 3px;
+        height: 100%;
+        background: root.selected ? Palette.accent(root.dark) : transparent;
+        animate background { duration: Motion.duration(250); }
+    }
+    Rectangle {
+        y: 0;
+        height: 1px;
+        background: Palette.line(root.dark);
+    }
+    HorizontalLayout {
+        padding-left: root.compact ? 6px : 14px;
+        padding-right: root.compact ? 6px : 14px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: root.compact ? 10px : 14px;
+        if !root.rtl: CountryBadge { text: root.server.country-code; dark: root.dark; }
+        if root.rtl: ServerMetrics { server: root.server; dark: root.dark; rtl: root.rtl; compact: root.compact; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.rtl ? root.server.city-fa : root.server.city-en;
+                color: Palette.ink(root.dark);
+                font-size: 15px;
+                font-weight: 600;
+                horizontal-alignment: root.rtl ? right : left;
+                overflow: elide;
+            }
+            MutedText { dark: root.dark; rtl: root.rtl; text: root.server.protocol; }
+        }
+        if !root.rtl: ServerMetrics { server: root.server; dark: root.dark; rtl: root.rtl; compact: root.compact; }
+        if root.rtl: CountryBadge { text: root.server.country-code; dark: root.dark; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    focus := FocusScope {
+        width: 0;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-width: 2px;
+        border-color: Palette.focus(root.dark);
+    }
+    animate background { duration: Motion.duration(250); }
+}
+
+component AutoRow inherits Rectangle {
+    in property <bool> selected: false;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <string> best-city: "";
+    callback clicked;
+    forward-focus: focus;
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: T.tr("best", root.rtl) + " " + root.best-city;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    height: 64px;
+    background: selected || touch.has-hover ? Palette.surface(dark) : transparent;
+    Rectangle {
+        x: root.rtl ? parent.width - 3px : 0;
+        width: 3px;
+        background: root.selected ? Palette.accent(root.dark) : transparent;
+    }
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        if !root.rtl: CountryBadge { text: T.tr("auto", root.rtl); dark: root.dark; badge-width: 64px; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Text { text: T.tr("best", root.rtl); color: Palette.ink(root.dark); font-weight: 600; horizontal-alignment: root.rtl ? right : left; }
+            MutedText { dark: root.dark; rtl: root.rtl; text: root.best-city; }
+        }
+        if root.rtl: CountryBadge { text: T.tr("auto", root.rtl); dark: root.dark; badge-width: 64px; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    focus := FocusScope {
+        width: 0;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-width: 2px;
+        border-color: Palette.focus(root.dark);
+    }
+    animate background { duration: Motion.duration(250); }
+}
+
+export component LocationsPage inherits VerticalLayout {
+    property <float> reveal: 0;
+    property <bool> show-masterdns-help: false;
+    property <bool> show-sync-details: false;
+    init => { root.reveal = 1; }
+    opacity: root.reveal;
+    animate reveal { duration: Motion.duration(450); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    in property <length> page-title-size: 40px;
+    in property <[ServerRow]> servers: [];
+    in property <int> selected-server-id: -1;
+    in property <bool> auto-mode: true;
+    in property <bool> private-tab: false;
+    in property <int> public-count: 0;
+    in property <int> private-count: 0;
+    in property <int> total-count: 0;
+    in property <string> public-count-label: "0";
+    in property <string> private-count-label: "0";
+    in property <string> total-count-label: "0";
+    in property <bool> signed-in: false;
+    in property <[SyncRow]> sync-results: [];
+    in property <bool> sync-results-available: false;
+    in property <string> best-city: "";
+    in property <bool> refreshing: false;
+    in property <bool> testing: false;
+    in property <float> animation-tick: 0;
+    callback tab-changed(bool);
+    callback auto-selected;
+    callback server-selected(int);
+    callback refresh-requested;
+    callback test-requested;
+    spacing: 16px;
+    PageTitle { dark: root.dark; rtl: root.rtl; compact: root.compact; title-size: root.page-title-size; parent-spacing: root.spacing; text: T.tr("loc", root.rtl); }
+    Rectangle {
+        height: 46px;
+        HorizontalLayout {
+            LocationTab {
+                horizontal-stretch: 1;
+                text: T.tr("pubc", root.rtl);
+                count: root.public-count;
+                count-label: root.public-count-label;
+                selected: !root.private-tab;
+                dark: root.dark;
+                rtl: root.rtl;
+                clicked => { root.tab-changed(false); }
+            }
+            LocationTab {
+                horizontal-stretch: 1;
+                text: T.tr("pvc", root.rtl);
+                count: root.private-count;
+                count-label: root.private-count-label;
+                selected: root.private-tab;
+                locked: !root.signed-in;
+                dark: root.dark;
+                rtl: root.rtl;
+                clicked => { root.tab-changed(true); }
+            }
+        }
+        Rectangle { y: parent.height - 1px; height: 1px; background: Palette.line(root.dark); }
+    }
+    if root.private-tab: Rectangle {
+        height: root.show-masterdns-help ? 104px : 36px;
+        background: Palette.surface(root.dark);
+        border-radius: 8px;
+        Rectangle {
+            width: 36px; height: 36px;
+            forward-focus: help-focus;
+            accessible-role: AccessibleRole.button;
+            accessible-label: root.show-masterdns-help ? T.tr("dnsHelpHide", root.rtl) : T.tr("dnsHelpShow", root.rtl);
+            accessible-expandable: true;
+            accessible-expanded: root.show-masterdns-help;
+            Text { text: "?"; width: 28px; height: 28px; x: 4px; y: 4px; horizontal-alignment: center; vertical-alignment: center; color: Palette.accent-text(root.dark); font-size: 18px; font-weight: 700; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.show-masterdns-help = !root.show-masterdns-help; } }
+            help-focus := FocusScope {
+                width: 0;
+                key-pressed(event) => {
+                    if event.text == Key.Space || event.text == Key.Return {
+                        root.show-masterdns-help = !root.show-masterdns-help;
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            if help-focus.has-focus: Rectangle { width: 36px; height: 36px; border-width: 2px; border-color: Palette.focus(root.dark); border-radius: 8px; }
+        }
+        if root.show-masterdns-help: Text {
+            x: 44px; y: 8px; width: parent.width - 56px;
+            text: T.tr("dnsHelp", root.rtl);
+            color: Palette.ink(root.dark);
+            font-size: 13px;
+            wrap: word-wrap;
+            horizontal-alignment: root.rtl ? right : left;
+        }
+        if !root.show-masterdns-help: MutedText {
+            x: 44px; y: 8px; width: parent.width - 56px;
+            dark: root.dark; rtl: root.rtl;
+            text: "MasterDnsVPN";
+        }
+    }
+    if !root.compact: HorizontalLayout {
+        height: 40px;
+        MutedText {
+            dark: root.dark; rtl: root.rtl;
+            text: root.total-count-label + " " + T.tr("cfgs", root.rtl);
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            ActionButton {
+                text: T.tr("upd", root.rtl); icon: IconKind.refresh; dark: root.dark; rtl: root.rtl;
+                busy: root.refreshing; enabled: !root.refreshing;
+                clicked => { root.refresh-requested(); }
+            }
+            ActionButton {
+                text: T.tr("test", root.rtl); icon: IconKind.refresh; dark: root.dark; rtl: root.rtl;
+                busy: root.testing; enabled: !root.testing;
+                clicked => { root.test-requested(); }
+            }
+        }
+    }
+    if root.compact: VerticalLayout {
+        spacing: 10px;
+        MutedText { dark: root.dark; rtl: root.rtl; text: root.total-count-label + " " + T.tr("cfgs", root.rtl); }
+        HorizontalLayout {
+            spacing: 8px;
+            ActionButton {
+                horizontal-stretch: 1; text: T.tr("upd", root.rtl); icon: IconKind.refresh; dark: root.dark; rtl: root.rtl;
+                busy: root.refreshing; enabled: !root.refreshing; clicked => { root.refresh-requested(); }
+            }
+            ActionButton {
+                horizontal-stretch: 1; text: T.tr("test", root.rtl); icon: IconKind.refresh; dark: root.dark; rtl: root.rtl;
+                busy: root.testing; enabled: !root.testing; clicked => { root.test-requested(); }
+            }
+        }
+    }
+    if root.sync-results-available: VerticalLayout {
+        spacing: 8px;
+        HorizontalLayout {
+            ActionButton {
+                text: T.tr("syncDetails", root.rtl);
+                icon: IconKind.chevron;
+                dark: root.dark;
+                rtl: root.rtl;
+                expandable: true;
+                expanded: root.show-sync-details;
+                clicked => { root.show-sync-details = !root.show-sync-details; }
+            }
+        }
+        if root.show-sync-details: SyncResults {
+            configs: root.sync-results;
+            dark: root.dark;
+            rtl: root.rtl;
+        }
+    }
+    if (root.private-tab ? root.private-count : root.public-count) == 0: Rectangle {
+        height: 64px;
+        MutedText {
+            dark: root.dark; rtl: root.rtl; width: 100%;
+            text: root.private-tab && !root.signed-in ? T.tr("privateLocked", root.rtl) : T.tr("noLocations", root.rtl);
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    AutoRow {
+        dark: root.dark; rtl: root.rtl; selected: root.auto-mode; best-city: root.best-city;
+        height: root.private-tab ? 0px : 64px;
+        visible: !root.private-tab;
+        clicked => { root.auto-selected(); }
+    }
+    for server in root.servers: ServerRowView {
+        server: server;
+        dark: root.dark;
+        rtl: root.rtl;
+        compact: root.compact;
+        height: server.is-private == root.private-tab ? 62px : 0px;
+        visible: server.is-private == root.private-tab;
+        selected: !root.auto-mode && root.selected-server-id == server.id;
+        refreshing: root.refreshing;
+        animation-tick: root.animation-tick;
+        clicked => { root.server-selected(server.id); }
+    }
+}

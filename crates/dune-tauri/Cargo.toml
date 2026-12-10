@@ -1,0 +1,44 @@
+[package]
+name = "dune-tauri"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[lib]
+name = "dune_tauri"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "dune-tauri"
+path = "src/main.rs"
+
+[features]
+default = []
+dev-fixtures = ["dune-api/dev-fixtures"]
+
+[dependencies]
+dune-api = { path = "../dune-api" }
+dune-core = { path = "../dune-core" }
+dune-domain = { path = "../dune-domain" }
+dune-jumpjump = { path = "../dune-jumpjump" }
+dune-masterdnsvpn = { path = "../dune-masterdnsvpn" }
+dune-platform = { path = "../dune-platform" }
+dune-singbox = { path = "../dune-singbox" }
+dune-store = { path = "../dune-store" }
+dune-xray = { path = "../dune-xray" }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+tauri = { version = "2", features = ["custom-protocol"] }
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+# Kept only for lockfile/workspace compatibility. Mobile compilation is rejected
+# explicitly in lib.rs; this crate never initializes an Android VPN service.
+[target.'cfg(target_os = "android")'.dependencies]
+dune-android = { path = "../dune-android" }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }

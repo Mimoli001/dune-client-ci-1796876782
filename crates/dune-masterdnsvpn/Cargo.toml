@@ -1,0 +1,19 @@
+[package]
+name = "dune-masterdnsvpn"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dune-config = { path = "../dune-config" }
+dune-domain = { path = "../dune-domain" }
+dune-xray = { path = "../dune-xray" }
+async-trait.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tempfile = "3"
+tokio.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+uuid.workspace = true

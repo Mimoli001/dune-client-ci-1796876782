@@ -1,0 +1,313 @@
+import { Motion, Palette } from "theme.slint";
+import { T } from "i18n.slint";
+import { ThemePreference } from "models.slint";
+import { Icon, IconKind, PageTitle, SectionTitle, MutedText, Panel, SegmentedControl, Toggle } from "widgets.slint";
+
+component ProtocolSelect inherits Rectangle {
+    in property <string> current-value: "Auto";
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    callback selected(string);
+    property <[string]> options: ["Auto", "VLESS", "VMess", "Trojan", "Shadowsocks"];
+    property <int> current-index: root.current-value == "VLESS" ? 1 : root.current-value == "VMess" ? 2 : root.current-value == "Trojan" ? 3 : root.current-value == "Shadowsocks" ? 4 : 0;
+    forward-focus: popup-focus;
+    accessible-role: AccessibleRole.combobox;
+    accessible-label: T.tr("proto", root.rtl);
+    accessible-value: root.current-value == "Auto" ? T.tr("auto", root.rtl) : root.current-value;
+    height: 41px;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: popup-focus.has-focus ? Palette.focus(root.dark) : touch.has-hover ? Palette.accent(root.dark) : Palette.line(root.dark);
+    background: Palette.background(root.dark);
+    Text {
+        x: root.rtl ? 32px : 12px;
+        width: parent.width - 44px;
+        text: root.current-value == "Auto" ? T.tr("auto", root.rtl) : root.current-value;
+        color: Palette.ink(root.dark);
+        font-size: 15px;
+        horizontal-alignment: root.rtl ? right : left;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Icon {
+        x: root.rtl ? 12px : parent.width - 25px;
+        y: 13px;
+        kind: IconKind.chevron;
+        icon-color: Palette.ink(root.dark);
+        width: 13px;
+        height: 13px;
+        stroke-scale: 0.85;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+    popup-focus := FocusScope {
+        width: 0;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                popup.show();
+                return accept;
+            }
+            if event.text == Key.DownArrow || event.text == Key.UpArrow {
+                root.selected(root.options[Math.max(0, Math.min(root.options.length - 1, root.current-index + (event.text == Key.DownArrow ? 1 : -1)))]);
+                return accept;
+            }
+            if event.text == Key.Escape {
+                popup.close();
+                return accept;
+            }
+            reject
+        }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: 218px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Palette.line(root.dark);
+            background: Palette.surface(root.dark);
+            VerticalLayout {
+                padding: 4px;
+                for option[index] in root.options: Rectangle {
+                    height: 41px;
+                    forward-focus: option-focus;
+                    accessible-role: AccessibleRole.list-item;
+                    accessible-label: option == "Auto" ? T.tr("auto", root.rtl) : option;
+                    accessible-checkable: true;
+                    accessible-checked: option == root.current-value;
+                    border-radius: 7px;
+                    background: option == root.current-value ? Palette.accent(root.dark) : option-touch.has-hover ? Palette.background(root.dark) : transparent;
+                    Text {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        text: option == "Auto" ? T.tr("auto", root.rtl) : option;
+                        color: option == root.current-value ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
+                        font-size: 15px;
+                        vertical-alignment: center;
+                    }
+                    option-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.selected(option);
+                            popup.close();
+                        }
+                    }
+                    option-focus := FocusScope {
+                        width: 0;
+                        key-pressed(event) => {
+                            if event.text == Key.Space || event.text == Key.Return {
+                                root.selected(option);
+                                popup.close();
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+                    if option-focus.has-focus: Rectangle { border-width: 2px; border-color: Palette.focus(root.dark); border-radius: 7px; }
+                }
+            }
+        }
+    }
+}
+
+component SettingRow inherits Rectangle {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> stacked: false;
+    in property <string> title;
+    in property <string> description: "";
+    in property <length> control-width: 260px;
+    in property <length> control-height: 44.5px;
+    property <length> text-height: description != "" ? 42px : 22.5px;
+    height: stacked ? text-height + control-height + 42px : Math.max(text-height, control-height) + 28px;
+    text-block := VerticalLayout {
+        x: root.rtl && !root.stacked ? root.control-width + 14px : 0;
+        y: root.stacked ? 14px : (root.height - root.text-height) / 2;
+        width: root.stacked ? parent.width : parent.width - root.control-width - 14px;
+        height: root.text-height;
+        Text {
+            text: root.title;
+            color: Palette.ink(root.dark);
+            font-size: 15px;
+            font-weight: 600;
+            horizontal-alignment: root.rtl ? right : left;
+            overflow: elide;
+        }
+        if root.description != "": MutedText {
+            dark: root.dark;
+            rtl: root.rtl;
+            text: root.description;
+        }
+    }
+    control := Rectangle {
+        x: root.stacked ? (root.rtl ? parent.width - root.control-width : 0) : root.rtl ? 0 : parent.width - root.control-width;
+        y: root.stacked ? 14px + root.text-height + 14px : (root.height - root.control-height) / 2;
+        width: root.control-width;
+        height: root.control-height;
+        @children
+    }
+}
+
+component SettingDivider inherits Rectangle {
+    in property <bool> dark: false;
+    height: 1px;
+    background: Palette.line(dark);
+}
+
+export component SettingsPage inherits VerticalLayout {
+    property <float> reveal: 0;
+    init => { root.reveal = 1; }
+    opacity: root.reveal;
+    animate reveal { duration: Motion.duration(450); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    in property <length> page-title-size: 40px;
+    in property <ThemePreference> theme: ThemePreference.system;
+    in property <int> rotation-minutes: 15;
+    in property <string> preferred-protocol: "Auto";
+    in property <bool> tun-mode: true;
+    in property <bool> kill-switch: true;
+    in property <bool> bypass-lan: true;
+    in property <bool> start-on-login: false;
+    in property <bool> show-start-on-login: true;
+    in property <string> settings-error: "";
+    callback theme-changed(int); // 0 light, 1 dark, 2 system
+    callback language-changed(int); // 0 English, 1 Persian
+    callback rotation-changed(int);
+    callback protocol-changed(string);
+    callback tunnel-mode-changed(bool);
+    callback kill-switch-changed(bool);
+    callback bypass-lan-changed(bool);
+    callback start-on-login-changed(bool);
+    spacing: 0;
+    PageTitle { dark: root.dark; rtl: root.rtl; compact: root.compact; title-size: root.page-title-size; parent-spacing: 0; text: T.tr("set", root.rtl); }
+    if root.settings-error != "": MutedText {
+        dark: root.dark; rtl: root.rtl; text: root.settings-error; color: Palette.error(root.dark);
+        wrap: word-wrap;
+    }
+    if root.settings-error != "": Rectangle { height: 12px; }
+    SectionTitle { dark: root.dark; rtl: root.rtl; text: T.tr("gen", root.rtl); }
+    Rectangle { height: 10px; }
+    Panel {
+        dark: root.dark;
+        height: appearance.preferred-height + 13px;
+        appearance := VerticalLayout {
+            x: 18px; y: 6px; width: parent.width - 36px;
+            SettingRow {
+                dark: root.dark; rtl: root.rtl; stacked: root.compact && root.width < 330px;
+                title: T.tr("theme", root.rtl); control-width: 215px;
+                SegmentedControl {
+                    width: 100%;
+                    labels: root.rtl ? [T.tr("sys", true), T.tr("dark", true), T.tr("light", true)] : [T.tr("light", false), T.tr("dark", false), T.tr("sys", false)];
+                    selected-index: root.rtl ? (root.theme == ThemePreference.system ? 0 : root.theme == ThemePreference.dark ? 1 : 2) : (root.theme == ThemePreference.light ? 0 : root.theme == ThemePreference.dark ? 1 : 2);
+                    dark: root.dark; rtl: root.rtl;
+                    selected(index) => { root.theme-changed(root.rtl ? 2 - index : index); }
+                }
+            }
+            SettingDivider { dark: root.dark; }
+            SettingRow {
+                dark: root.dark; rtl: root.rtl; stacked: root.compact;
+                title: T.tr("lang", root.rtl); description: T.tr("acc", root.rtl); control-width: 155px;
+                SegmentedControl {
+                    width: 100%;
+                    labels: root.rtl ? ["فارسی", "English"] : ["English", "فارسی"];
+                    // The active language is always the first item; the other item switches language.
+                    selected-index: 0;
+                    dark: root.dark; rtl: root.rtl;
+                    selected(index) => { root.language-changed(root.rtl ? 1 - index : index); }
+                }
+            }
+        }
+    }
+    Rectangle { height: 18px; }
+    SectionTitle { dark: root.dark; rtl: root.rtl; text: T.tr("net", root.rtl); }
+    Rectangle { height: 10px; }
+    Panel {
+        dark: root.dark;
+        height: network.preferred-height + 14px;
+        network := VerticalLayout {
+            x: 18px; y: 6px; width: parent.width - 36px;
+            SettingRow {
+                dark: root.dark; rtl: root.rtl; stacked: root.compact;
+                title: T.tr("rot", root.rtl); control-width: 186px;
+                SegmentedControl {
+                    width: 100%;
+                    labels: root.rtl ? ["۶۰", "۳۰", "۱۵", "۵"] : ["5", "15", "30", "60"];
+                    selected-index: root.rtl ? (root.rotation-minutes == 60 ? 0 : root.rotation-minutes == 30 ? 1 : root.rotation-minutes == 15 ? 2 : 3) : (root.rotation-minutes == 5 ? 0 : root.rotation-minutes == 15 ? 1 : root.rotation-minutes == 30 ? 2 : 3);
+                    dark: root.dark; rtl: root.rtl;
+                    selected(index) => {
+                        root.rotation-changed(root.rtl ? (index == 0 ? 60 : index == 1 ? 30 : index == 2 ? 15 : 5) : (index == 0 ? 5 : index == 1 ? 15 : index == 2 ? 30 : 60));
+                    }
+                }
+            }
+            SettingDivider { dark: root.dark; }
+            SettingRow {
+                dark: root.dark; rtl: root.rtl; stacked: root.compact && root.width < 330px;
+                title: T.tr("proto", root.rtl); control-width: 143px; control-height: 41px;
+                ProtocolSelect {
+                    width: 100%;
+                    height: 100%;
+                    dark: root.dark;
+                    rtl: root.rtl;
+                    current-value: root.preferred-protocol;
+                    selected(value) => { root.protocol-changed(value); }
+                }
+            }
+            SettingDivider { dark: root.dark; }
+            SettingRow {
+                dark: root.dark; rtl: root.rtl; stacked: root.compact && root.width < 340px;
+                title: T.tr("mode", root.rtl); control-width: 194px;
+                SegmentedControl {
+                    width: 100%;
+                    labels: root.rtl ? [T.tr("sysp", true), T.tr("tun", true)] : [T.tr("tun", false), T.tr("sysp", false)];
+                    selected-index: root.rtl ? (root.tun-mode ? 1 : 0) : (root.tun-mode ? 0 : 1);
+                    dark: root.dark; rtl: root.rtl;
+                    selected(index) => { root.tunnel-mode-changed(root.rtl ? index == 1 : index == 0); }
+                }
+            }
+        }
+    }
+    Rectangle { height: 18px; }
+    SectionTitle { dark: root.dark; rtl: root.rtl; text: T.tr("saf", root.rtl); }
+    Rectangle { height: 10px; }
+    Panel {
+        dark: root.dark;
+        height: safety.preferred-height + 14px;
+        safety := VerticalLayout {
+            x: 18px; y: 6px; width: parent.width - 36px;
+            SettingRow {
+                dark: root.dark; rtl: root.rtl; stacked: false;
+                title: T.tr("kill", root.rtl); description: T.tr("killD", root.rtl); control-width: 48px; control-height: 28px;
+                Toggle {
+                    dark: root.dark; rtl: root.rtl; checked: root.kill-switch; accessible-name: T.tr("kill", root.rtl);
+                    toggled(value) => { root.kill-switch-changed(value); }
+                }
+            }
+            SettingDivider { dark: root.dark; }
+            SettingRow {
+                dark: root.dark; rtl: root.rtl; stacked: false;
+                title: T.tr("lan", root.rtl); description: T.tr("lanD", root.rtl); control-width: 48px; control-height: 28px;
+                Toggle {
+                    dark: root.dark; rtl: root.rtl; checked: root.bypass-lan; accessible-name: T.tr("lan", root.rtl);
+                    toggled(value) => { root.bypass-lan-changed(value); }
+                }
+            }
+            if root.show-start-on-login: SettingDivider { dark: root.dark; }
+            if root.show-start-on-login: SettingRow {
+                dark: root.dark; rtl: root.rtl; stacked: false;
+                title: T.tr("boot", root.rtl); control-width: 48px; control-height: 28px;
+                Toggle {
+                    dark: root.dark; rtl: root.rtl; checked: root.start-on-login; accessible-name: T.tr("boot", root.rtl);
+                    toggled(value) => { root.start-on-login-changed(value); }
+                }
+            }
+        }
+    }
+    Rectangle { height: 18px; }
+}

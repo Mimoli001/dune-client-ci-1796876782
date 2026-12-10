@@ -1,0 +1,165 @@
+// Translation keys mirror the reference HTML. Keeping lookup here makes every
+// page react immediately when AppWindow.language changes.
+export global T {
+    public pure function tr(key: string, fa: bool) -> string {
+        if key == "welcome" { return fa ? "کانفیگ‌هایتان همان لحظهٔ ورود بارگذاری می‌شوند." : "Your configs load the moment you sign in."; }
+        if key == "signin" { return fa ? "ورود" : "Sign in"; }
+        if key == "sub" { return fa ? "برای همگام‌سازی پروفایل و اشتراک وارد شوید." : "Sign in to sync your profile and subscription."; }
+        if key == "user" { return fa ? "نام کاربری" : "Username"; }
+        if key == "pass" { return fa ? "رمز عبور" : "Password"; }
+        if key == "demo" { return fa ? "اطلاعات حساب خود را وارد کنید یا با کانفیگ‌های عمومی ادامه دهید." : "Enter your account details, or continue with public configs."; }
+        if key == "loading" { return fa ? "همگام‌سازی کانفیگ‌ها" : "Syncing configs"; }
+        if key == "home" { return fa ? "اتصال" : "Connect"; }
+        if key == "loc" { return fa ? "مکان‌ها" : "Locations"; }
+        if key == "usage" { return fa ? "مصرف" : "Usage"; }
+        if key == "prof" { return fa ? "پروفایل" : "Profile"; }
+        if key == "set" { return fa ? "تنظیمات" : "Settings"; }
+        if key == "connect" { return fa ? "اتصال" : "Connect"; }
+        if key == "connecting" { return fa ? "در حال اتصال" : "Connecting"; }
+        if key == "disc" { return fa ? "قطع اتصال" : "Disconnect"; }
+        if key == "connected" { return fa ? "محافظت‌شده" : "Protected"; }
+        if key == "off" { return fa ? "متصل نیست" : "Not connected"; }
+        if key == "auto" { return fa ? "خودکار" : "Auto"; }
+        if key == "manual" { return fa ? "دستی" : "Manual"; }
+        if key == "autoD" { return fa ? "بهترین سرور را انتخاب و برایتان می‌چرخاند." : "Picks the best server and rotates it for you."; }
+        if key == "manD" { return fa ? "روی مکان انتخابی شما می‌ماند." : "Stays on the location you choose."; }
+        if key == "next" { return fa ? "چرخش بعدی تا" : "Next rotation in"; }
+        if key == "down" { return fa ? "دانلود" : "Download"; }
+        if key == "up" { return fa ? "آپلود" : "Upload"; }
+        if key == "cycle" { return fa ? "این دوره" : "This cycle"; }
+        if key == "left" { return fa ? "روز مانده" : "days left"; }
+        if key == "of" { return fa ? "از" : "of"; }
+        if key == "ping" { return fa ? "پینگ" : "Ping"; }
+        if key == "test" { return fa ? "تست همه" : "Test all"; }
+        if key == "cfgs" { return fa ? "کانفیگ بارگذاری شد" : "configs loaded"; }
+        if key == "d7" { return fa ? "۷ روز" : "7 days"; }
+        if key == "d30" { return fa ? "۳۰ روز" : "30 days"; }
+        if key == "hist" { return fa ? "دوره‌های قبل" : "Past cycles"; }
+        if key == "total" { return fa ? "مجموع" : "Total"; }
+        if key == "plan" { return fa ? "طرح" : "Plan"; }
+        if key == "exp" { return fa ? "انقضا" : "Expires"; }
+        if key == "dev" { return fa ? "دستگاه‌ها" : "Devices"; }
+        if key == "sublink" { return fa ? "لینک اشتراک" : "Subscription link"; }
+        if key == "copy" { return fa ? "کپی لینک" : "Copy link"; }
+        if key == "copied" { return fa ? "لینک کپی شد" : "Link copied"; }
+        if key == "out" { return fa ? "خروج از حساب" : "Sign out"; }
+        if key == "sync" { return fa ? "همگام‌سازی کانفیگ‌ها" : "Sync configs"; }
+        if key == "synced" { return fa ? "کانفیگ‌ها همگام شد" : "Configs synced"; }
+        if key == "theme" { return fa ? "پوسته" : "Theme"; }
+        if key == "light" { return fa ? "روز" : "Light"; }
+        if key == "dark" { return fa ? "شب" : "Dark"; }
+        if key == "sys" { return fa ? "سیستم" : "System"; }
+        if key == "lang" { return fa ? "زبان" : "Language"; }
+        if key == "rot" { return fa ? "بازهٔ چرخش، دقیقه" : "Rotation interval, minutes"; }
+        if key == "proto" { return fa ? "پروتکل ترجیحی" : "Preferred protocol"; }
+        if key == "kill" { return fa ? "قطع اضطراری" : "Kill switch"; }
+        if key == "killD" { return fa ? "با افتادن تونل، ترافیک مسدود شود." : "Block traffic if the tunnel drops."; }
+        if key == "boot" { return fa ? "اجرا هنگام ورود" : "Start on login"; }
+        if key == "lan" { return fa ? "عبور شبکهٔ محلی" : "Bypass local network"; }
+        if key == "lanD" { return fa ? "دستگاه‌های محلی از تونل رد نمی‌شوند." : "Local devices skip the tunnel."; }
+        if key == "mode" { return fa ? "حالت مسیریابی" : "Routing mode"; }
+        if key == "tun" { return "TUN"; }
+        if key == "sysp" { return fa ? "پراکسی سیستم" : "System proxy"; }
+        if key == "gen" { return fa ? "ظاهر" : "Appearance"; }
+        if key == "net" { return fa ? "اتصال" : "Connection"; }
+        if key == "saf" { return fa ? "امنیت" : "Safety"; }
+        if key == "live" { return fa ? "سرعت لحظه‌ای" : "Live speed"; }
+        if key == "acc" { return fa ? "رنگ تأکیدی در هر دو پوسته ثابت است." : "The accent colour stays the same in both themes."; }
+        if key == "active" { return fa ? "فعال" : "Active"; }
+        if key == "days" { return fa ? "روز" : "days"; }
+        if key == "load" { return fa ? "بار" : "Load"; }
+        if key == "best" { return fa ? "بهترین سرور اکنون" : "Best server now"; }
+        if key == "failed" { return fa ? "اتصال ناموفق بود" : "Connection failed"; }
+        if key == "failD" { return fa ? "سرور پاسخ نداد. دوباره تلاش کنید یا مکان دیگری انتخاب کنید." : "The server did not respond. Try again or pick another location."; }
+        if key == "quota" { return fa ? "سهمیهٔ باقی‌مانده" : "Quota left"; }
+        if key == "since" { return fa ? "عضو از" : "Member since"; }
+        if key == "renew" { return fa ? "تمدید طرح" : "Renew plan"; }
+        if key == "show" { return fa ? "نمایش" : "Show"; }
+        if key == "hide" { return fa ? "پنهان" : "Hide"; }
+        if key == "reset" { return fa ? "بازنشانی لینک" : "Reset link"; }
+        if key == "here" { return fa ? "این دستگاه" : "This device"; }
+        if key == "now" { return fa ? "هم‌اکنون فعال" : "Active now"; }
+        if key == "sec" { return fa ? "امنیت" : "Security"; }
+        if key == "tfa" { return fa ? "ورود دومرحله‌ای" : "Two-step sign-in"; }
+        if key == "cpw" { return fa ? "تغییر رمز عبور" : "Change password"; }
+        if key == "logh" { return fa ? "اتصال‌های اخیر" : "Recent connections"; }
+        if key == "used" { return fa ? "مصرف‌شده" : "used"; }
+        if key == "lrst" { return fa ? "لینک بازنشانی شد" : "Link reset"; }
+        if key == "upd" { return fa ? "به‌روزرسانی" : "Update"; }
+        if key == "updated" { return fa ? "مکان‌ها به‌روز شد" : "Locations updated"; }
+        if key == "sess" { return fa ? "نشست‌ها" : "Sessions"; }
+        if key == "endall" { return fa ? "پایان سایر نشست‌ها" : "End other sessions"; }
+        if key == "curp" { return fa ? "رمز عبور فعلی" : "Current password"; }
+        if key == "newp" { return fa ? "رمز عبور جدید" : "New password"; }
+        if key == "conp" { return fa ? "تکرار رمز جدید" : "Confirm new password"; }
+        if key == "pw0" { return fa ? "ضعیف" : "Weak"; }
+        if key == "pw1" { return fa ? "متوسط" : "Fair"; }
+        if key == "pw2" { return fa ? "قوی" : "Strong"; }
+        if key == "rt" { return fa ? "مسیریابی" : "Routing"; }
+        if key == "routD" { return fa ? "مشخص کنید کدام سایت‌ها و برنامه‌ها از VPN بگذرند و کدام مستقیم وصل شوند." : "Choose which sites and apps use the VPN and which connect directly."; }
+        if key == "rest" { return fa ? "بقیهٔ ترافیک" : "Everything else"; }
+        if key == "restD" { return fa ? "ترافیکی که با هیچ قانونی مطابقت ندارد." : "Traffic that matches no rule."; }
+        if key == "direct" { return fa ? "مستقیم" : "Direct"; }
+        if key == "rules" { return fa ? "قانون‌ها" : "Rules"; }
+        if key == "rph" { return fa ? "example.com یا نام برنامه" : "example.com or app name"; }
+        if key == "site" { return fa ? "سایت" : "Site"; }
+        if key == "app" { return fa ? "برنامه" : "App"; }
+        if key == "add" { return fa ? "افزودن" : "Add"; }
+        if key == "rm" { return fa ? "حذف" : "Remove"; }
+        if key == "none" { return fa ? "هنوز قانونی نیست. یک سایت یا برنامه اضافه کنید." : "No rules yet. Add a site or an app."; }
+        if key == "tunN" { return fa ? "قانون‌های برنامه به حالت TUN نیاز دارند." : "App rules need TUN mode."; }
+        if key == "rev" { return fa ? "پایان نشست" : "End session"; }
+        if key == "pubc" { return fa ? "عمومی" : "Public"; }
+        if key == "pvc" { return fa ? "اختصاصی" : "Private"; }
+        if key == "skip" { return fa ? "ادامه با کانفیگ‌های عمومی" : "Continue with public configs"; }
+        if key == "gp" { return fa ? "برای دیدن این صفحه وارد شوید. کانفیگ‌های عمومی بدون حساب کار می‌کنند." : "Sign in to see this page. Public configs work without an account."; }
+        if key == "viav" { return fa ? "از طریق VPN" : "Through VPN"; }
+        if key == "sugg" { return fa ? "پیشنهاد" : "suggested"; }
+        if key == "chk" { return fa ? "این مورد از کجا می‌رود؟" : "Where does this go?"; }
+        if key == "chkp" { return fa ? "نام سایت یا برنامه را بنویسید" : "Type a site or app name"; }
+        if key == "pres" { return fa ? "پیش‌تنظیم‌های هوشمند" : "Smart presets"; }
+        if key == "save" { return fa ? "ذخیره" : "Save"; }
+        if key == "editn" { return fa ? "ویرایش نام" : "Edit name"; }
+        if key == "vpn" { return "VPN"; }
+        if key == "dnsHelp" { return fa ? "فقط برای شرایط بحرانی، مثل قطعی سراسری. برای استفادهٔ روزمره، حالت عمومی یا سایر پروتکل‌های حالت اختصاصی را انتخاب کنید." : "For emergencies only, including nationwide outages. For everyday use, choose Public mode or another Private protocol."; }
+        if key == "preparing" { return fa ? "در حال آماده‌سازی" : "Preparing"; }
+        if key == "reconnecting" { return fa ? "در حال اتصال دوباره" : "Reconnecting"; }
+        if key == "switching" { return fa ? "در حال تغییر سرور" : "Switching server"; }
+        if key == "disconnecting" { return fa ? "در حال قطع اتصال" : "Disconnecting"; }
+        if key == "reconnectD" { return fa ? "اتصال موقتاً قطع شده است؛ اتصال دوباره هنوز برقرار نشده است." : "The connection was interrupted; reconnection is still in progress."; }
+        if key == "switchD" { return fa ? "اتصال قبلی تا برقراری سرور جدید در وضعیت تغییر است." : "The connection is changing to the newly selected server."; }
+        if key == "disconnectD" { return fa ? "تونل در حال بسته شدن است." : "The tunnel is shutting down."; }
+        if key == "unlimited" { return fa ? "نامحدود" : "Unlimited"; }
+        if key == "noExpiry" { return fa ? "بدون انقضا" : "No expiry"; }
+        if key == "expired" { return fa ? "منقضی شده" : "Expired"; }
+        if key == "exhausted" { return fa ? "سهمیه تمام شده" : "Quota exhausted"; }
+        if key == "unknown" { return fa ? "نامشخص" : "Unknown"; }
+        if key == "notAvailable" { return fa ? "در دسترس نیست" : "Not available"; }
+        if key == "unknownUsage" { return fa ? "مصرف این دوره گزارش نشده است." : "Usage for this cycle has not been reported."; }
+        if key == "directionUnknown" { return fa ? "تفکیک دانلود و آپلود گزارش نشده است؛ فقط مجموع نمایش داده می‌شود." : "Download/upload breakdown is not reported; only the total is shown."; }
+        if key == "noUsage" { return fa ? "در این بازه مصرفی ثبت نشده است." : "No usage recorded in this period."; }
+        if key == "immutableSubscription" { return fa ? "لینک اشتراک برای همهٔ دستگاه‌ها ثابت است و از برنامه قابل بازنشانی نیست." : "Your subscription link is stable across devices and cannot be reset from the app."; }
+        if key == "renewUnavailable" { return fa ? "تمدید طرح در برنامه در دسترس نیست. از کانال پشتیبانی ارائه‌دهندهٔ خود استفاده کنید." : "Plan renewal is unavailable in the app. Use your provider's support channel."; }
+        if key == "twoFactorUnavailable" { return fa ? "ورود دومرحله‌ای توسط این سرویس پشتیبانی نمی‌شود." : "Two-step sign-in is not supported by this service."; }
+        if key == "noLocations" { return fa ? "در این برگه مکانی موجود نیست. برای به‌روزرسانی تلاش کنید." : "No locations in this tab. Try updating the list."; }
+        if key == "privateLocked" { return fa ? "برای دیدن مکان‌های اختصاصی وارد شوید." : "Sign in to view private locations."; }
+        if key == "dnsHelpShow" { return fa ? "راهنمای MasterDnsVPN" : "MasterDnsVPN help"; }
+        if key == "dnsHelpHide" { return fa ? "بستن راهنمای MasterDnsVPN" : "Close MasterDnsVPN help"; }
+        if key == "noSessions" { return fa ? "اطلاعات نشست‌ها در دسترس نیست." : "Session information is unavailable."; }
+        if key == "noLogs" { return fa ? "هنوز اتصالی ثبت نشده است." : "No connections recorded yet."; }
+        if key == "unsaved" { return fa ? "تنظیمات ذخیره نشد" : "Settings not saved"; }
+        if key == "syncDetails" { return fa ? "جزئیات همگام‌سازی" : "Sync details"; }
+        if key == "syncPending" { return fa ? "در حال دریافت…" : "Fetching…"; }
+        if key == "syncLoaded" { return fa ? "کانفیگ دریافت شد" : "configs received"; }
+        if key == "syncUnchanged" { return fa ? "از قبل به‌روز است" : "Already up to date"; }
+        if key == "syncEmpty" { return fa ? "کانفیگی ارائه نشد" : "No configs supplied"; }
+        if key == "syncFailed" { return fa ? "دریافت ناموفق بود" : "Fetch failed"; }
+        if key == "syncNotAttempted" { return fa ? "در این عملیات انجام نشد" : "Not attempted in this operation"; }
+        if key == "syncCached" { return fa ? "نسخهٔ ذخیره‌شده نگه داشته شد" : "Cached configs retained"; }
+        if key == "removeRule" { return fa ? "حذف قانون" : "Remove rule"; }
+        if key == "showOptions" { return fa ? "نمایش گزینه‌های پروتکل" : "Show protocol options"; }
+        if key == "connectionToggle" { return fa ? "تغییر وضعیت اتصال VPN" : "Toggle VPN connection"; }
+        if key == "selected" { return fa ? "انتخاب شده" : "Selected"; }
+        return key;
+    }
+}

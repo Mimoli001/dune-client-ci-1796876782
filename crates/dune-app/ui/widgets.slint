@@ -1,0 +1,694 @@
+import { ScrollView } from "std-widgets.slint";
+import { Motion, Palette } from "theme.slint";
+import { T } from "i18n.slint";
+import { SyncRow, SyncStatus } from "models.slint";
+
+export enum IconKind {
+    none, power, globe, chart, user, settings, route, check, close,
+    refresh, lock, card, monitor, link, shield, history, chevron,
+}
+
+export component Icon inherits Rectangle {
+    in property <IconKind> kind: IconKind.none;
+    in property <color> icon-color: #14201f;
+    in property <float> stroke-scale: 1;
+    width: 22px;
+    height: 22px;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: root.icon-color;
+        stroke-width: 1.7px * root.stroke-scale;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        commands:
+            root.kind == IconKind.power ? "M12 3 L12 12 M6.4 6.6 A8 8 0 1 0 17.6 6.6" :
+            root.kind == IconKind.globe ? "M21 12 A9 9 0 1 0 3 12 A9 9 0 1 0 21 12 M3 12 L21 12 M12 3 C15 6 15 18 12 21 M12 3 C9 6 9 18 12 21" :
+            root.kind == IconKind.chart ? "M5 20 L5 10 M12 20 L12 4 M19 20 L19 13" :
+            root.kind == IconKind.user ? "M16 8 A4 4 0 1 0 8 8 A4 4 0 1 0 16 8 M4 21 C5 17 7 15 12 15 C17 15 19 17 20 21" :
+            root.kind == IconKind.settings ? "M4 7 L14 7 M18 7 L20 7 M4 17 L6 17 M10 17 L20 17 M18 5 A2 2 0 1 0 18 9 A2 2 0 1 0 18 5 M8 15 A2 2 0 1 0 8 19 A2 2 0 1 0 8 15" :
+            root.kind == IconKind.route ? "M8 18 A2 2 0 1 0 4 18 A2 2 0 1 0 8 18 M20 6 A2 2 0 1 0 16 6 A2 2 0 1 0 20 6 M8 18 L13 18 A3 3 0 0 0 13 12 L11 12 A3 3 0 0 1 11 6 L16 6" :
+            root.kind == IconKind.check ? "M5 12.5 L9.5 17 L19 7.5" :
+            root.kind == IconKind.close ? "M6 6 L18 18 M18 6 L6 18" :
+            root.kind == IconKind.refresh ? "M20 11 A8 8 0 1 0 17.7 16.7 M20 4 L20 11 L13 11" :
+            root.kind == IconKind.lock ? "M5 11 L19 11 L19 20 L5 20 Z M8 11 L8 8 A4 4 0 0 1 16 8 L16 11" :
+            root.kind == IconKind.card ? "M3 9 L3 6 L21 6 L21 18 L3 18 Z M3 10 L21 10" :
+            root.kind == IconKind.monitor ? "M3 5 L21 5 L21 16 L3 16 Z M8 20 L16 20 M12 16 L12 20" :
+            root.kind == IconKind.link ? "M10 14 A4 4 0 0 0 15.7 14 L18.7 11 A4 4 0 0 0 13 5.3 L12 6.3 M14 10 A4 4 0 0 0 8.3 10 L5.3 13 A4 4 0 0 0 11 18.7 L12 17.7" :
+            root.kind == IconKind.shield ? "M12 3 L20 6 L20 12 C20 17 16.5 20 12 21 C7.5 20 4 17 4 12 L4 6 Z" :
+            root.kind == IconKind.history ? "M21 12 A9 9 0 1 0 3 12 A9 9 0 1 0 21 12 M12 7 L12 12 L15 14" :
+            root.kind == IconKind.chevron ? "M6 9 L12 15 L18 9" : "";
+        animate stroke { duration: Motion.duration(250); }
+    }
+}
+
+export component DuneLogo inherits Rectangle {
+    in property <color> logo-color: #2a1608;
+    width: 22px;
+    height: 22px;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: root.logo-color;
+        stroke-width: 1.6px;
+        fill: transparent;
+        stroke-dash-array: [3px, 3px];
+        commands: "M19.5 12 A7.5 7.5 0 1 0 4.5 12 A7.5 7.5 0 1 0 19.5 12";
+    }
+    Rectangle {
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: root.logo-color;
+    }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> active: false;
+    in property <bool> error: false;
+    in property <bool> dark: false;
+    in property <length> horizontal-padding: 12px;
+    min-width: label.preferred-width + horizontal-padding * 2;
+    height: 27.5px;
+    border-radius: 13.75px;
+    border-width: 1px;
+    border-color: error ? Palette.error(dark) : active ? Palette.accent(dark) : Palette.line(dark);
+    background: Palette.surface(dark);
+    label := Text {
+        text: root.text;
+        color: root.error ? Palette.error(root.dark) : root.active ? Palette.accent-text(root.dark) : Palette.muted(root.dark);
+        font-size: 13px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    animate border-color, background { duration: Motion.duration(250); }
+}
+
+export component ActionButton inherits Rectangle {
+    in property <string> text;
+    in property <IconKind> icon: IconKind.none;
+    in property <bool> primary: false;
+    in property <bool> busy: false;
+    in property <bool> enabled: true;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> expandable: false;
+    in property <bool> expanded: false;
+    in property <length> button-height: 42.5px;
+    callback clicked;
+    forward-focus: focus;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-expandable: root.expandable;
+    accessible-expanded: root.expanded;
+    accessible-description: root.busy ? T.tr("syncPending", root.rtl) : "";
+    horizontal-stretch: 0;
+    min-width: content.preferred-width;
+    height: primary ? 48.5px : button-height;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: focus.has-focus && enabled ? Palette.focus(dark) : primary || busy ? Palette.accent(dark) : touch.has-hover ? Palette.accent(dark) : Palette.line(dark);
+    background: primary || busy ? Palette.accent(dark) : Palette.surface(dark);
+    opacity: enabled ? 1 : 0.48;
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    focus := FocusScope {
+        width: 0;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    content := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 6px;
+        alignment: center;
+        if !root.rtl: HorizontalLayout {
+            spacing: 6px;
+            alignment: center;
+            if root.icon != IconKind.none: Icon {
+                kind: root.icon;
+                icon-color: root.primary || root.busy ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
+                width: 16px;
+                height: 16px;
+            }
+            Text {
+                text: root.text;
+                color: root.primary || root.busy ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
+                font-weight: root.primary ? 600 : 400;
+                font-size: 15px;
+                vertical-alignment: center;
+            }
+        }
+        if root.rtl: HorizontalLayout {
+            spacing: 6px;
+            alignment: center;
+            Text {
+                text: root.text;
+                color: root.primary || root.busy ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
+                font-weight: root.primary ? 600 : 400;
+                font-size: 15px;
+                vertical-alignment: center;
+            }
+            if root.icon != IconKind.none: Icon {
+                kind: root.icon;
+                icon-color: root.primary || root.busy ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
+                width: 16px;
+                height: 16px;
+            }
+        }
+    }
+    animate background, border-color, opacity { duration: Motion.duration(200); }
+}
+
+export component IconButton inherits Rectangle {
+    in property <IconKind> icon;
+    in property <string> accessible-name;
+    in property <bool> dark: false;
+    in property <bool> enabled: true;
+    callback clicked;
+    forward-focus: focus;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.accessible-name;
+    accessible-enabled: root.enabled;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: touch.has-hover ? Palette.surface(dark) : transparent;
+    opacity: enabled ? 1 : 0.4;
+    Icon {
+        kind: root.icon;
+        icon-color: touch.has-hover ? Palette.error(root.dark) : Palette.muted(root.dark);
+        width: 22px;
+        height: 22px;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    focus := FocusScope {
+        width: 0;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-width: 2px;
+        border-color: Palette.focus(root.dark);
+        border-radius: 8px;
+    }
+}
+
+export component SegmentedControl inherits Rectangle {
+    in property <[string]> labels: [];
+    in property <int> selected-index: 0;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> small: false;
+    callback selected(int);
+    accessible-role: AccessibleRole.tab-list;
+    height: small ? 37.5px : 44.5px;
+    width: layout.preferred-width;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Palette.line(dark);
+    background: Palette.surface(dark);
+    layout := HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for label[index] in root.labels: Rectangle {
+            horizontal-stretch: 1;
+            forward-focus: item-focus;
+            accessible-role: AccessibleRole.tab;
+            accessible-label: label;
+            accessible-checkable: true;
+            accessible-checked: index == root.selected-index;
+            min-width: label-text.preferred-width + (root.small ? 22px : 28px);
+            border-radius: 9px;
+            border-width: item-focus.has-focus ? 2px : 0px;
+            border-color: Palette.focus(root.dark);
+            background: index == root.selected-index ? Palette.accent(root.dark) : touch.has-hover ? Palette.background(root.dark) : transparent;
+            label-text := Text {
+                text: label;
+                color: index == root.selected-index ? Palette.on-accent(root.dark) : Palette.muted(root.dark);
+                font-size: root.small ? 13px : 14px;
+                font-weight: index == root.selected-index ? 600 : 400;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.selected(index); }
+            }
+            item-focus := FocusScope {
+                width: 0;
+                key-pressed(event) => {
+                    if event.text == Key.Space || event.text == Key.Return {
+                        root.selected(index);
+                        return accept;
+                    }
+                    if event.text == Key.RightArrow {
+                        root.selected(Math.min(root.labels.length - 1, index + 1));
+                        return accept;
+                    }
+                    if event.text == Key.LeftArrow {
+                        root.selected(Math.max(0, index - 1));
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            animate background { duration: Motion.duration(200); }
+        }
+    }
+}
+
+export component Toggle inherits Rectangle {
+    in property <bool> checked: false;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <string> accessible-name: "";
+    callback toggled(bool);
+    forward-focus: focus;
+    accessible-role: AccessibleRole.checkbox;
+    accessible-label: root.accessible-name;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    width: 48px;
+    height: 28px;
+    border-radius: 14px;
+    background: checked ? Palette.accent(dark) : Palette.line(dark);
+    if focus.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: 17px;
+        border-width: 2px;
+        border-color: Palette.focus(root.dark);
+    }
+    knob := Rectangle {
+        y: 3px;
+        x: root.checked ? (root.rtl ? 3px : 23px) : (root.rtl ? 23px : 3px);
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: root.checked ? Palette.on-accent(root.dark) : Palette.surface(root.dark);
+        animate x, background { duration: Motion.duration(250); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+    focus := FocusScope {
+        width: 0;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.toggled(!root.checked);
+                return accept;
+            }
+            reject
+        }
+    }
+    animate background { duration: Motion.duration(250); }
+}
+
+export component TextBox inherits Rectangle {
+    in property <string> placeholder: "";
+    in-out property <string> text;
+    in property <bool> password: false;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> enabled: true;
+    in property <string> accessible-name: "";
+    callback edited(string);
+    callback accepted;
+    forward-focus: input;
+    accessible-role: AccessibleRole.text-input;
+    accessible-label: root.accessible-name != "" ? root.accessible-name : root.placeholder;
+    accessible-enabled: root.enabled;
+    height: 50px;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: input.has-focus ? Palette.focus(dark) : Palette.line(dark);
+    background: Palette.surface(dark);
+    opacity: enabled ? 1 : 0.5;
+    Text {
+        x: 14px;
+        width: parent.width - 28px;
+        height: 100%;
+        visible: root.text == "";
+        text: root.placeholder;
+        color: Palette.muted(root.dark);
+        font-size: 16px;
+        horizontal-alignment: root.rtl && !root.password ? right : left;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    input := TextInput {
+        accessible-role: AccessibleRole.none;
+        accessible-label: root.accessible-name != "" ? root.accessible-name : root.placeholder;
+        x: 14px;
+        width: parent.width - 28px;
+        height: 100%;
+        text <=> root.text;
+        enabled: root.enabled;
+        input-type: root.password ? InputType.password : InputType.text;
+        color: Palette.ink(root.dark);
+        font-size: 16px;
+        horizontal-alignment: root.rtl && !root.password ? right : left;
+        vertical-alignment: center;
+        edited => { root.edited(root.text); }
+        accepted => { root.accepted(); }
+    }
+    animate border-color, background { duration: Motion.duration(200); }
+}
+
+export component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> placeholder: "";
+    in-out property <string> text;
+    in property <bool> password: false;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> enabled: true;
+    callback edited(string);
+    callback accepted;
+    forward-focus: box;
+    spacing: 6px;
+    Text {
+        text: root.label;
+        color: Palette.muted(root.dark);
+        font-size: 13px;
+        horizontal-alignment: root.rtl ? right : left;
+    }
+    box := TextBox {
+        text <=> root.text;
+        placeholder: root.placeholder;
+        accessible-name: root.label;
+        password: root.password;
+        dark: root.dark;
+        rtl: root.rtl;
+        enabled: root.enabled;
+        edited(value) => { root.edited(value); }
+        accepted => { root.accepted(); }
+    }
+}
+
+export component PageTitle inherits Text {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <bool> compact: false;
+    in property <length> title-size: compact ? 28px : 40px;
+    // The parent VerticalLayout supplies the remainder of the CSS h1 margin.
+    in property <length> parent-spacing: 22px;
+    color: Palette.ink(dark);
+    font-size: title-size;
+    height: title-size * 1.1 + Math.max(0px, (compact ? 16px : 22px) - parent-spacing);
+    font-weight: 700;
+    horizontal-alignment: rtl ? right : left;
+    vertical-alignment: top;
+    letter-spacing: title-size * -0.03;
+    wrap: word-wrap;
+}
+
+export component SectionTitle inherits Text {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    color: Palette.ink(dark);
+    font-size: 16px;
+    height: 24px;
+    font-weight: 700;
+    horizontal-alignment: rtl ? right : left;
+    vertical-alignment: top;
+}
+
+export component MutedText inherits Text {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    color: Palette.muted(dark);
+    font-size: 13px;
+    horizontal-alignment: rtl ? right : left;
+    wrap: word-wrap;
+}
+
+export component Panel inherits Rectangle {
+    in property <bool> dark: false;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: Palette.line(dark);
+    background: Palette.surface(dark);
+    animate background, border-color { duration: Motion.duration(350); }
+}
+
+export component Divider inherits Rectangle {
+    in property <bool> dark: false;
+    height: 1px;
+    background: Palette.line(dark);
+}
+
+export component SyncResults inherits ScrollView {
+    in property <[SyncRow]> configs: [];
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    height: Math.min(162px, result-list.preferred-height);
+    content-width: self.width;
+    content-height: result-list.preferred-height;
+    vertical-scrollbar-policy: as-needed;
+    horizontal-scrollbar-policy: always-off;
+    accessible-role: AccessibleRole.list;
+    accessible-label: T.tr("syncDetails", root.rtl);
+    result-list := VerticalLayout {
+        for item in root.configs: Rectangle {
+            height: 54px;
+            accessible-role: AccessibleRole.list-item;
+            accessible-label: item.name + ", " + item.detail;
+            VerticalLayout {
+                y: 5px;
+                width: parent.width;
+                Text {
+                    text: item.name;
+                    color: Palette.ink(root.dark);
+                    font-size: 14px;
+                    font-weight: 600;
+                    horizontal-alignment: root.rtl ? right : left;
+                    overflow: elide;
+                }
+                MutedText {
+                    dark: root.dark;
+                    rtl: root.rtl;
+                    text: item.detail;
+                    color: item.status == SyncStatus.failed ? Palette.error(root.dark) : Palette.muted(root.dark);
+                    overflow: elide;
+                }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Palette.line(root.dark);
+            }
+        }
+    }
+}
+
+export component LoadBar inherits Rectangle {
+    in property <int> percent: 0;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <string> accessible-name: "";
+    accessible-role: AccessibleRole.progress-indicator;
+    accessible-label: root.accessible-name;
+    accessible-value: Math.max(0, Math.min(100, root.percent));
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    width: 54px;
+    height: 4px;
+    border-radius: 2px;
+    background: Palette.line(dark);
+    clip: true;
+    Rectangle {
+        x: root.rtl ? parent.width * (1 - Math.max(0, Math.min(100, root.percent)) / 100) : 0;
+        height: 100%;
+        width: parent.width * Math.max(0, Math.min(100, root.percent)) / 100;
+        background: Palette.upload(root.dark);
+        animate x, width { duration: Motion.duration(700); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
+}
+
+export component SignalBars inherits Rectangle {
+    in property <int> ping-ms: 0;
+    in property <bool> dark: false;
+    width: 22px;
+    height: 18px;
+    property <int> strength: ping-ms <= 0 ? 0 : ping-ms < 60 ? 4 : ping-ms < 110 ? 3 : ping-ms < 180 ? 2 : 1;
+    for index in 4: Rectangle {
+        x: index * 5px;
+        y: 14px - index * 4px;
+        width: 4px;
+        height: 6px + index * 4px;
+        border-radius: 2px;
+        background: index < root.strength ? Palette.accent(root.dark) : Palette.line(root.dark);
+        animate background { duration: Motion.duration(250); }
+    }
+}
+
+export component SpeedGraph inherits Rectangle {
+    in property <string> download-path: "";
+    in property <string> upload-path: "";
+    in property <bool> dark: false;
+    height: 68px;
+    clip: true;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 240;
+        viewbox-height: 64;
+        commands: root.download-path;
+        fill: transparent;
+        stroke: Palette.accent(root.dark);
+        stroke-width: 2px;
+        stroke-line-join: round;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 240;
+        viewbox-height: 64;
+        commands: root.upload-path;
+        fill: transparent;
+        stroke: Palette.upload(root.dark);
+        stroke-width: 2px;
+        stroke-line-join: round;
+    }
+}
+
+export component QuotaTrack inherits Rectangle {
+    in property <float> download-fraction: 0;
+    in property <float> upload-fraction: 0;
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    in property <string> accessible-name: "";
+    accessible-role: AccessibleRole.progress-indicator;
+    accessible-label: root.accessible-name;
+    accessible-value: Math.min(100, Math.max(0, (root.download-fraction + root.upload-fraction) * 100));
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    height: 10px;
+    border-radius: 5px;
+    background: Palette.line(dark);
+    clip: true;
+    Rectangle {
+        x: root.rtl ? parent.width * (1 - Math.min(1, Math.max(0, root.download-fraction))) : 0;
+        width: parent.width * Math.min(1, Math.max(0, root.download-fraction));
+        height: 100%;
+        background: Palette.accent(root.dark);
+        animate x, width { duration: Motion.duration(700); }
+    }
+    Rectangle {
+        x: root.rtl ? parent.width * (1 - Math.min(1, Math.max(0, root.download-fraction)) - Math.min(1 - Math.min(1, Math.max(0, root.download-fraction)), Math.max(0, root.upload-fraction))) : parent.width * Math.min(1, Math.max(0, root.download-fraction));
+        width: parent.width * Math.min(1 - Math.min(1, Math.max(0, root.download-fraction)), Math.max(0, root.upload-fraction));
+        height: 100%;
+        background: Palette.upload(root.dark);
+        animate x, width { duration: Motion.duration(700); }
+    }
+}
+
+export component ProgressRing inherits Rectangle {
+    in property <float> fraction: 0;
+    in property <bool> dark: false;
+    in property <string> accessible-name: "";
+    accessible-role: AccessibleRole.progress-indicator;
+    accessible-label: root.accessible-name;
+    accessible-value: Math.min(100, Math.max(0, root.fraction * 100));
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    width: 128px;
+    height: 128px;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 104;
+        viewbox-height: 104;
+        commands: "M52 6 A46 46 0 1 1 51.9 6";
+        fill: transparent;
+        stroke: Palette.line(root.dark);
+        stroke-width: 5px;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 104;
+        viewbox-height: 104;
+        commands: "M52 6 A46 46 0 1 1 51.9 6";
+        fill: transparent;
+        stroke: Palette.accent(root.dark);
+        stroke-width: 5px;
+        stroke-line-cap: round;
+        stroke-dash-array: [289px, 289px];
+        stroke-dash-offset: 289px * (1 - Math.min(1, Math.max(0, root.fraction)));
+        animate stroke-dash-offset { duration: Motion.duration(900); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
+}
+
+export component Gate inherits VerticalLayout {
+    in property <bool> dark: false;
+    in property <bool> rtl: false;
+    callback sign-in;
+    alignment: center;
+    spacing: 14px;
+    padding-top: 40px;
+    padding-bottom: 40px;
+    Rectangle {
+        height: 72px;
+        Rectangle {
+            x: parent.width / 2 - 36px;
+            width: 72px;
+            height: 72px;
+            border-radius: 36px;
+            border-width: 1px;
+            border-color: Palette.line(root.dark);
+            background: Palette.surface(root.dark);
+            Icon { kind: IconKind.lock; icon-color: Palette.muted(root.dark); width: 30px; height: 30px; }
+        }
+    }
+    MutedText {
+        dark: root.dark;
+        rtl: root.rtl;
+        text: T.tr("gp", root.rtl);
+        horizontal-alignment: center;
+        max-width: 420px;
+    }
+    Rectangle {
+        height: 44px;
+        ActionButton {
+            x: parent.width / 2 - 130px;
+            width: 260px;
+            text: T.tr("signin", root.rtl);
+            dark: root.dark;
+            rtl: root.rtl;
+            primary: true;
+            clicked => { root.sign-in(); }
+        }
+    }
+}

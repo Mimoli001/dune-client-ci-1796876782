@@ -1,0 +1,30 @@
+[package]
+name = "dune-jumpjump"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+dune-config = { path = "../dune-config" }
+dune-domain = { path = "../dune-domain" }
+dune-routing = { path = "../dune-routing" }
+dune-xray = { path = "../dune-xray" }
+reqwest.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = "1"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio.workspace = true
+tonic.workspace = true
+tempfile = "3.20"
+uuid.workspace = true
+webpki-roots = "0.26"
+
+[dev-dependencies]
+dune-api = { path = "../dune-api" }
+rustls-pemfile = "2"
+tokio.workspace = true
+url.workspace = true

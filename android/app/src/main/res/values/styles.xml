@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Dune" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#dea584</item>
+        <item name="android:navigationBarColor">#e9edee</item>
+        <item name="android:statusBarColor">#e9edee</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

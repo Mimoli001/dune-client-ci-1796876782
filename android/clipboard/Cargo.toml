@@ -1,0 +1,17 @@
+[package]
+name = "dune-android-clipboard"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Target-aware clipboard adapter for Dune"
+
+[lib]
+name = "arboard"
+path = "src/lib.rs"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+upstream = { package = "arboard", version = "3.6" }

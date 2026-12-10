@@ -1,0 +1,22 @@
+[package]
+name = "dune-windows-helper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "dune-windows-helper"
+path = "src/main.rs"
+
+[dependencies]
+dune-domain = { path = "../dune-domain" }
+dune-platform = { path = "../dune-platform" }
+dune-routing = { path = "../dune-routing" }
+serde_json.workspace = true
+tempfile = "3.20"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Pipes", "Win32_System_RemoteDesktop"] }
