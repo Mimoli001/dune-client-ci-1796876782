@@ -1,0 +1,31 @@
+name: avd-debug
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  avd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-30 build-tools;35.0.0 emulator'
+      - run: |
+          set -x
+          env | grep -E 'ANDROID|JAVA|HOME'
+          ls -la "$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "system-images;android-30;default;x86_64"
+          ls -laR "$ANDROID_HOME/system-images" | head -n 60
+          echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n dune -k "system-images;android-30;default;x86_64" -d pixel_6 --force > avd-create.log 2>&1
+          echo CREATE_EXIT:$?
+          cat avd-create.log
+          ls -laR "$HOME/.android" | head -n 100
+          ls -laR "$ANDROID_AVD_HOME" 2>/dev/null || true
+          find /home/runner -maxdepth 6 -name 'dune.ini' -print
+          $ANDROID_HOME/emulator/emulator -list-avds
