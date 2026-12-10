@@ -23,7 +23,7 @@ jobs:
       - run: rustup toolchain install 1.100.1 --component rustfmt,clippy --profile minimal && rustup default 1.100.1
       - uses: actions/setup-go@v5
         with: { go-version: stable }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev pkg-config
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev pkg-config protobuf-compiler
       - run: scripts/fetch-xray.sh && scripts/build-sing-box.sh && scripts/build-masterdnsvpn.sh
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
@@ -64,6 +64,11 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with: { persist-credentials: false }
       - run: rustup toolchain install 1.100.1 --component rustfmt,clippy --profile minimal && rustup default 1.100.1
+      - name: Install protoc
+        run: |
+          Invoke-WebRequest -Uri https://github.com/protocolbuffers/protobuf/releases/download/v29.3/protoc-29.3-win64.zip -OutFile protoc.zip
+          Expand-Archive protoc.zip -DestinationPath protoc-dist -Force
+          echo "$PWD/protoc-dist/bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding ascii
       - run: cargo test -p dune-platform -p dune-windows-helper -p dune-routing
       - run: cargo clippy -p dune-platform -p dune-windows-helper -- -D warnings
       - run: cargo check -p dune-app
@@ -86,7 +91,11 @@ jobs:
       - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1 && rustup target add aarch64-linux-android x86_64-linux-android
       - uses: taiki-e/install-action@v2
         with: { tool: cargo-ndk }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
       - run: scripts/build-android.sh
+        env:
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
+          ANDROID_JAR: ${{ env.ANDROID_HOME }}/platforms/android-35/android.jar
       - uses: actions/upload-artifact@v4
         with:
           name: dune-android-apks
