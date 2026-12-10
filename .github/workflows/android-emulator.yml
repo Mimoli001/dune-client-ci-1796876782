@@ -74,7 +74,8 @@ jobs:
             exit 1
           fi
           echo "Installing $APK"
-          adb install -r "$APK"
+          adb push "$APK" /data/local/tmp/dune.apk
+          adb shell pm install -r /data/local/tmp/dune.apk
           adb shell am start -W -n org.dune.client/.MainActivity || true
           sleep 20
           adb shell pidof org.dune.client > dune-pid.txt || true
