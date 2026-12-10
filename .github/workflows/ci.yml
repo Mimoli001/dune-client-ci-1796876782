@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
+      CARGO_INCREMENTAL: "0"
       DUNE_XRAY_PATH: ${{ github.workspace }}/third_party/xray/26.2.6/xray
       DUNE_SINGBOX_PATH: ${{ github.workspace }}/third_party/sing-box/1.11.15/sing-box-v2ray
       DUNE_JUMPJUMP_XRAY_PATH: ${{ github.workspace }}/third_party/xray/26.2.6/xray
@@ -20,11 +21,17 @@ jobs:
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with: { persist-credentials: false }
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk /usr/local/share/boost /opt/ghc /usr/local/.ghcup /usr/local/lib/powershell
+          df -h .
       - run: rustup toolchain install 1.100.1 --component rustfmt,clippy --profile minimal && rustup default 1.100.1
       - uses: actions/setup-go@v5
         with: { go-version: stable }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev pkg-config protobuf-compiler gcc-mingw-w64-x86-64
       - run: scripts/fetch-xray.sh && scripts/build-sing-box.sh && scripts/build-masterdnsvpn.sh
+      - name: Free Go build cache and sources
+        run: rm -rf ~/.cache/go-build third_party/sing-box-src-* /tmp/opencode/dune/masterdnsvpn
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: 24 }
       - name: Build web frontend (required by dune-tauri generate_context)
