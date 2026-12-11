@@ -38,6 +38,35 @@ jobs:
           ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
           ANDROID_JAR: ${{ env.ANDROID_HOME }}/platforms/android-35/android.jar
         run: scripts/build-android.sh
+      - name: Verify release APK keeps JNI-called names (R8) and 16K alignment
+        run: |
+          python3 - <<'PY'
+          import glob, struct, sys, zipfile
+          apks = sorted(glob.glob('android/app/build/outputs/apk/release/*.apk'))
+          assert apks, 'no release APK found'
+          dex = b''
+          for apk in apks:
+              z = zipfile.ZipFile(apk)
+              dex += b''.join(z.read(n) for n in z.namelist() if n.endswith('.dex'))
+          missing = [s for s in (b'isSystemDarkMode', b'isReduceMotionEnabled', b'protectFd', b'startRouter') if s not in dex]
+          print('missing JNI names in release APK:', missing)
+          if missing: sys.exit(1)
+          def load_aligns(data):
+              phoff, = struct.unpack_from('<Q', data, 32)
+              entsz, num = struct.unpack_from('<HH', data, 54)
+              return [struct.unpack_from('<IIQQQQQQ', data, phoff+i*entsz)[7] for i in range(num) if struct.unpack_from('<IIQQQQQQ', data, phoff+i*entsz)[0]==1]
+          bad = []
+          for apk in apks:
+              z = zipfile.ZipFile(apk)
+              for n in z.namelist():
+                  if n.endswith('.so'):
+                      al = load_aligns(z.read(n))
+                      print(apk.split('/')[-1], n, [hex(a) for a in al])
+                      if not al or min(al) < 0x4000: bad.append(n)
+          if bad:
+              print('not 16KiB aligned:', bad); sys.exit(1)
+          print('release APK JNI names OK, all native libs 16 KiB aligned')
+          PY
       - name: Build signed debug APK for the emulator
         run: android/gradlew -p android :app:assembleDebug --console=plain
       - name: Boot Android emulator and run Dune
