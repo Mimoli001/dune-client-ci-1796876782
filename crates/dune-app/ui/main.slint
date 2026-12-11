@@ -37,6 +37,10 @@ export component AppWindow inherits Window {
     background: Palette.background(root.dark);
     init => { Motion.reduced = root.reduced-motion; }
     changed reduced-motion => { Motion.reduced = root.reduced-motion; }
+    // One shared ScrollView hosts every page; without this, switching
+    // tabs inherits the previous page's scroll offset and lands
+    // mid-content instead of at the new page's top.
+    changed current-page => { page-scroll.viewport-y = 0; }
 
     // ---- Application/session state (owned by Rust) ----
     in-out property <AppPhase> phase: AppPhase.login;
@@ -50,6 +54,9 @@ export component AppWindow inherits Window {
     // edge-to-edge/immersive, so the bottom navigation must be raised
     // by this inset or it ends up underneath the system buttons.
     in-out property <float> system-nav-bottom-inset: 0;
+    // Android status-bar height in dp (0 on desktop); scrolled content
+    // must start below it instead of sliding underneath the clock.
+    in-out property <float> system-nav-top-inset: 0;
     in property <bool> signed-in: false;
     // Monotonic seconds supplied by Rust for visual phases only. No Xray state is derived from it.
     in property <float> animation-tick: 0;
@@ -254,7 +261,7 @@ export component AppWindow inherits Window {
             property <length> css-padding: Math.min(52px, Math.max(16px, root.width * 0.04));
             padding-left: Math.max(root.compact ? 16px : css-padding, (page-scroll.width - 1040px) / 2);
             padding-right: Math.max(root.compact ? 16px : css-padding, (page-scroll.width - 1040px) / 2);
-            padding-top: root.compact ? 22px : 34px;
+            padding-top: (root.compact ? 22px : 34px) + root.system-nav-top-inset * 1px;
             padding-bottom: (root.compact ? 110px : 48px) + root.system-nav-bottom-inset * 1px;
 
             if root.current-page == Page.home: HomePage {

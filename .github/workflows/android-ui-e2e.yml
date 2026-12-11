@@ -69,11 +69,12 @@ jobs:
       - name: Write OCR tap helper
         run: |
           cat > /tmp/ocr_tap.py <<'PY'
-          import subprocess, sys, csv, io
+          import subprocess, sys, csv, io, os
           png, word = sys.argv[1], sys.argv[2]
           mode = sys.argv[3] if len(sys.argv) > 3 else 'first'
+          lang = os.environ.get('OCR_LANG', 'eng')
           try:
-              out = subprocess.run(['tesseract', png, 'stdout', 'tsv'],
+              out = subprocess.run(['tesseract', png, 'stdout', '-l', lang, 'tsv'],
                                      capture_output=True, text=True, timeout=60).stdout
           except Exception:
               sys.exit(1)
@@ -103,7 +104,7 @@ jobs:
           LCD_DENSITY: ${{ matrix.lcd_density }}
         run: |
           set -x
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils tesseract-ocr
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils tesseract-ocr tesseract-ocr-ara
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "system-images;android-30;default;x86_64" >/dev/null 2>&1 || true
           export ANDROID_AVD_HOME="$HOME/.config/.android/avd"
@@ -156,7 +157,24 @@ jobs:
             fi
             echo "tap_text not found: $word"; return 1
           }
-          dismiss_anr(){ tap_text "Wait" || true; sleep 2; }
+          dismiss_anr(){
+            for try in 1 2 3 4; do
+              if tap_text "Wait"; then sleep 2; return 0; fi
+              sleep 3
+            done
+            return 0
+          }
+          tap_text_ara(){
+            word=$1; maxy=${2:-$H}
+            adb exec-out screencap -p > /tmp/cur.png 2>/dev/null || true
+            xy=$(OCR_LANG=ara python3 /tmp/ocr_tap.py /tmp/cur.png "$word" first 2>/dev/null || true)
+            if [ -n "$xy" ]; then
+              y=${xy##* }
+              if [ "$y" -gt "$maxy" ]; then echo "tap_text_ara $word rejected (y=$y)"; return 1; fi
+              echo "tap_text_ara $word -> $xy"; adb shell input tap $xy; return 0
+            fi
+            echo "tap_text_ara not found: $word"; return 1
+          }
           tap_frac(){
             x=$(python3 -c "print(int(float('$1')*$W))"); y=$(python3 -c "print(int(float('$2')*$H))")
             echo "tap_frac $1 $2 -> $x $y"; adb shell input tap $x $y || true
@@ -178,8 +196,13 @@ jobs:
           }
           swipe_up(){ adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 300 || true; }
           shot 01-login
-          dismiss_anr
-          tap_text "Continue" || tap_frac 0.5 0.60
+          continued=""
+          for try in 1 2 3; do
+            dismiss_anr
+            if tap_text "Continue"; then continued=1; break; fi
+            sleep 3
+          done
+          [ -n "$continued" ] || tap_frac 0.5 0.60
           sleep 30
           shot 02-home
           dismiss_anr
@@ -192,6 +215,7 @@ jobs:
           # Real connect attempt: power button (portrait center measured
           # from screenshots at y=0.225H; landscape uses the content-pane
           # center estimate), then poll OCR for the system consent dialog.
+          dismiss_anr
           adb logcat -c || true
           if [ "$W" -gt "$H" ]; then tap_frac 0.583 0.24; else tap_frac 0.5 0.225; fi
           sleep 5; shot 20-after-power
@@ -216,9 +240,10 @@ jobs:
           adb shell am start -W -n org.dune.client/.MainActivity || true
           sleep 25
           dismiss_anr
-          tap_frac 0.33 0.70
+          if tap_text_ara "فارسی"; then :; elif [ "$H" -le 1400 ]; then tap_frac 0.33 0.94; else tap_frac 0.33 0.72; fi
           sleep 4; shot 30-login-fa
-          tap_frac 0.5 0.60
+          dismiss_anr
+          tap_text_ara "ادامه" || tap_frac 0.5 0.60
           sleep 30; shot 31-home-fa
           adb shell pidof org.dune.client > dune-pid.txt || true
           cat dune-pid.txt

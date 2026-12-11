@@ -345,13 +345,24 @@ pub fn android_ui_preferences() -> (bool, bool) {
 /// Queried by name through JNI, like the UI preferences above.
 #[cfg(target_os = "android")]
 pub fn system_nav_inset_bottom_dp() -> i32 {
+    system_nav_inset_dp("systemNavInsetBottomDp")
+}
+
+/// Top system status-bar inset in dp (0 when unavailable).
+#[cfg(target_os = "android")]
+pub fn system_nav_inset_top_dp() -> i32 {
+    system_nav_inset_dp("systemNavInsetTopDp")
+}
+
+#[cfg(target_os = "android")]
+fn system_nav_inset_dp(method: &str) -> i32 {
     let (Some(jvm), Some(activity)) = (ANDROID_JVM.get(), ANDROID_ACTIVITY.get()) else {
         return 0;
     };
     let Ok(mut env) = jvm.attach_current_thread() else {
         return 0;
     };
-    env.call_method(&activity.as_obj(), "systemNavInsetBottomDp", "()I", &[])
+    env.call_method(&activity.as_obj(), method, "()I", &[])
         .and_then(|value| value.i())
         .unwrap_or(0)
         .max(0)

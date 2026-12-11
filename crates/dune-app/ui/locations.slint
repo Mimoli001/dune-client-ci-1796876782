@@ -90,12 +90,18 @@ component ServerMetrics inherits HorizontalLayout {
     if !root.compact && !root.server.load-known: MutedText { dark: root.dark; rtl: root.rtl; text: "—"; width: 54px; horizontal-alignment: center; }
     SignalBars { dark: root.dark; ping-ms: root.server.ping-ms; }
     Text {
-        width: 58px;
+        // "Not measured" is wider than a fixed 58px box and used to
+        // overflow the row's right edge; let the layout give the text
+        // its preferred width (the city column elides first) and clip
+        // anything beyond the cap instead of bleeding off-screen.
+        min-width: 58px;
+        max-width: 92px;
         text: root.server.is-testing ? "···" : root.server.ping-label;
         color: Palette.muted(root.dark);
         font-size: 13px;
         horizontal-alignment: root.rtl ? left : right;
         vertical-alignment: center;
+        overflow: elide;
     }
 }
 

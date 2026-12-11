@@ -88,6 +88,28 @@ class MainActivity : NativeActivity() {
         return if (density > 0f) (fallbackPx / density).toInt() else 0
     }
 
+    // Top system-bar (status bar) inset in dp, same JNI contract as
+    // systemNavInsetBottomDp.
+    fun systemNavInsetTopDp(): Int {
+        val density = resources.displayMetrics.density
+        val px = try {
+            val insets = window.decorView.rootWindowInsets
+            if (insets != null) {
+                insets.getInsets(android.view.WindowInsets.Type.statusBars()).top
+            } else {
+                0
+            }
+        } catch (_: Exception) {
+            0
+        }
+        val fromInsets = if (density > 0f) px / density else 0f
+        if (fromInsets >= 1f) return fromInsets.toInt()
+        val fallbackId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        if (fallbackId == 0) return 0
+        val fallbackPx = resources.getDimensionPixelSize(fallbackId)
+        return if (density > 0f) (fallbackPx / density).toInt() else 0
+    }
+
     fun isSystemDarkMode(): Boolean =
         resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 

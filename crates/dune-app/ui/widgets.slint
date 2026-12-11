@@ -141,11 +141,14 @@ export component ActionButton inherits Rectangle {
         if !root.rtl: HorizontalLayout {
             spacing: 6px;
             alignment: center;
-            if root.icon != IconKind.none: Icon {
-                kind: root.icon;
-                icon-color: root.primary || root.busy ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
-                width: 16px;
-                height: 16px;
+            if root.icon != IconKind.none: VerticalLayout {
+                alignment: center;
+                Icon {
+                    kind: root.icon;
+                    icon-color: root.primary || root.busy ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
+                    width: 16px;
+                    height: 16px;
+                }
             }
             Text {
                 text: root.text;
@@ -165,11 +168,14 @@ export component ActionButton inherits Rectangle {
                 font-size: 15px;
                 vertical-alignment: center;
             }
-            if root.icon != IconKind.none: Icon {
-                kind: root.icon;
-                icon-color: root.primary || root.busy ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
-                width: 16px;
-                height: 16px;
+            if root.icon != IconKind.none: VerticalLayout {
+                alignment: center;
+                Icon {
+                    kind: root.icon;
+                    icon-color: root.primary || root.busy ? Palette.on-accent(root.dark) : Palette.ink(root.dark);
+                    width: 16px;
+                    height: 16px;
+                }
             }
         }
     }

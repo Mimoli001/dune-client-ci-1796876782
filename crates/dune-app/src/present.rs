@@ -880,7 +880,10 @@ pub fn phase_ready_if_guest(app: &AppWindow, core: &Arc<DuneCore>) {
 }
 pub fn set_system_nav_inset(app: &AppWindow) {
     #[cfg(target_os = "android")]
-    app.set_system_nav_bottom_inset(crate::system_nav_inset_bottom_dp() as f32);
+    {
+        app.set_system_nav_bottom_inset(crate::system_nav_inset_bottom_dp() as f32);
+        app.set_system_nav_top_inset(crate::system_nav_inset_top_dp() as f32);
+    }
 }
 
 pub fn set_system_dark(app: &AppWindow) {

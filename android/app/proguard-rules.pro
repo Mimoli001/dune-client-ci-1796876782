@@ -18,5 +18,6 @@
     public boolean isSystemDarkMode();
     public boolean isReduceMotionEnabled();
     public int systemNavInsetBottomDp();
+    public int systemNavInsetTopDp();
 }
 -dontwarn org.slf4j.**
