@@ -37,10 +37,6 @@ export component AppWindow inherits Window {
     background: Palette.background(root.dark);
     init => { Motion.reduced = root.reduced-motion; }
     changed reduced-motion => { Motion.reduced = root.reduced-motion; }
-    // One shared ScrollView hosts every page; without this, switching
-    // tabs inherits the previous page's scroll offset and lands
-    // mid-content instead of at the new page's top.
-    changed current-page => { page-scroll.viewport-y = 0; }
 
     // ---- Application/session state (owned by Rust) ----
     in-out property <AppPhase> phase: AppPhase.login;
@@ -249,6 +245,9 @@ export component AppWindow inherits Window {
     }
 
     if root.phase == AppPhase.ready: page-scroll := ScrollView {
+        // One shared ScrollView hosts every page; reset its offset on
+        // tab switch instead of landing mid-content of the new page.
+        changed root.current-page => { page-scroll.viewport-y = 0; }
         x: root.compact ? 0 : root.rtl ? 0 : 212px;
         y: 0;
         width: root.compact ? parent.width : parent.width - 212px;
