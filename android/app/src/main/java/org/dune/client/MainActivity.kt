@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import org.dune.client.vpn.DuneVpnService
 
 class MainActivity : NativeActivity() {
@@ -24,6 +25,11 @@ class MainActivity : NativeActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Keep the Slint surface inside the system-bar insets. Without
+        // this, targetSdk 35 edge-to-edge enforcement draws the app
+        // under the navigation bar, hiding the bottom tab bar behind
+        // the system buttons (and stealing its touches).
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         super.onCreate(savedInstanceState)
         current = this
         DuneVpnService.prepare = { ->

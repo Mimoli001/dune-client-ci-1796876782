@@ -54,7 +54,9 @@ component LoginForm inherits VerticalLayout {
     in property <string> warning: "";
     property <string> username;
     property <string> password;
-    width: 380px;
+    // Cap the form width instead of fixing it: a hard 380px width
+    // overflows narrow phones (360dp) and narrow side panes.
+    max-width: 380px;
     spacing: 0;
     init => { username-field.focus(); }
     Text {
@@ -160,6 +162,7 @@ export component LoginPage inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     LoginForm {
+                        width: 100%;
                         dark: root.dark;
                         rtl: root.rtl;
                         warning: root.warning;
