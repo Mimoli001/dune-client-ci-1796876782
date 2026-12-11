@@ -476,24 +476,12 @@ fn seed_visual_fixtures(store: &Store) {
 }
 
 pub fn run() -> Result<(), slint::PlatformError> {
-    // Bundle the UI fonts locally: the interface names "Vazirmatn" as
-    // the RTL default family and "Schibsted Grotesk" for LTR
-    // (ui/main.slint). Without registration, Persian text silently
-    // falls back to system fonts — and renders as tofu boxes on
-    // devices/emulators without Arabic-script coverage. Static
-    // Vazirmatn weights (official v33.003 release) are registered so
-    // font-weight 600/700 map to real faces instead of synthetics.
-    for font in [
-        include_bytes!("../assets/fonts/Vazirmatn-Regular.ttf").as_slice(),
-        include_bytes!("../assets/fonts/Vazirmatn-Medium.ttf").as_slice(),
-        include_bytes!("../assets/fonts/Vazirmatn-SemiBold.ttf").as_slice(),
-        include_bytes!("../assets/fonts/Vazirmatn-Bold.ttf").as_slice(),
-        include_bytes!("../assets/fonts/SchibstedGrotesk.ttf").as_slice(),
-    ] {
-        if let Err(error) = slint::register_font_from_memory(font) {
-            tracing::warn!(%error, "failed to register bundled UI font");
-        }
-    }
+    // UI fonts are bundled locally: ui/main.slint imports the static
+    // Vazirmatn weights (official v33.003 release) and Schibsted
+    // Grotesk from assets/fonts, and Slint embeds imported fonts into
+    // every renderer's collection. That keeps Persian/Arabic-script
+    // text rendering identical on devices whose system fonts lack
+    // Arabic-script coverage.
     let runtime = Arc::new(tokio::runtime::Runtime::new().expect("Tokio runtime"));
     let shared = SharedState::default();
     let store = Store::open_default().unwrap_or_else(|error| {
