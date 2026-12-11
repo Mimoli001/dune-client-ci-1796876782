@@ -48,6 +48,18 @@ jobs:
           ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
           ANDROID_JAR: ${{ env.ANDROID_HOME }}/platforms/android-35/android.jar
         run: scripts/build-android.sh
+      - name: Verify runtime assets packaged in release APKs
+        run: |
+          python3 - <<'PY'
+          import glob, sys, zipfile
+          for apk in sorted(glob.glob('android/app/build/outputs/apk/release/*.apk')):
+              names = set(zipfile.ZipFile(apk).namelist())
+              for asset in ('assets/geoip.dat', 'assets/geosite.dat'):
+                  if asset not in names:
+                      print(f'{apk} is missing required runtime asset {asset}')
+                      sys.exit(1)
+          print('runtime geo assets present')
+          PY
       - name: Align, sign and verify release APKs
         run: |
           set -e

@@ -62,6 +62,13 @@ jobs:
           missing = [s for s in (b'isSystemDarkMode', b'isReduceMotionEnabled', b'protectFd', b'startRouter') if s not in dex]
           print('missing JNI names in release APK:', missing)
           if missing: sys.exit(1)
+          for apk in apks:
+              present = set(zipfile.ZipFile(apk).namelist())
+              for asset in ('assets/geoip.dat', 'assets/geosite.dat'):
+                  if asset not in present:
+                      print(f'{apk} is missing required runtime asset {asset}')
+                      sys.exit(1)
+          print('runtime geo assets present in release APKs')
           def load_aligns(data):
               phoff, = struct.unpack_from('<Q', data, 32)
               entsz, num = struct.unpack_from('<HH', data, 54)

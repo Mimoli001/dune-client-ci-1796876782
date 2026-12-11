@@ -48,6 +48,20 @@ for abi in "${abis[@]}"; do
   done
 done
 
+# Xray needs geoip.dat/geosite.dat at runtime on Android (the generated
+# config references geoip:private), and DuneVpnService.prepareCoreAssets
+# extracts exactly those two files from the APK assets before any engine
+# starts. Stage only the two data files — never the whole Xray
+# distribution directory — and point Gradle at the staging dir.
+XRAY_ASSET_SRC="$ROOT/third_party/xray/26.2.6"
+if [[ ! -f "$XRAY_ASSET_SRC/geoip.dat" || ! -f "$XRAY_ASSET_SRC/geosite.dat" ]]; then
+  "$ROOT/scripts/fetch-xray.sh"
+fi
+ASSET_STAGE="$ROOT/android/app/build/generated/dune-assets"
+mkdir -p "$ASSET_STAGE"
+cp "$XRAY_ASSET_SRC/geoip.dat" "$XRAY_ASSET_SRC/geosite.dat" "$ASSET_STAGE/"
+export DUNE_JUMPJUMP_ASSET_DIR="$ASSET_STAGE"
+
 if [[ -x "$ROOT/android/gradlew" ]]; then
   "$ROOT/android/gradlew" -p "$ROOT/android" assembleRelease
 elif command -v gradle >/dev/null 2>&1; then

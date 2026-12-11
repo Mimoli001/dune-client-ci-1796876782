@@ -41,6 +41,7 @@ jobs:
       - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
       - uses: actions/setup-go@v5
         with: { go-version: stable }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
       - run: scripts/fetch-xray.sh && scripts/build-sing-box.sh
       # Live-provider calls are intermittently dropped by the upstream
       # services, so each real-network step gets one shell-level retry.
