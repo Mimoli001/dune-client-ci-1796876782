@@ -221,7 +221,7 @@ jobs:
           # center estimate), then poll OCR for the system consent dialog.
           dismiss_anr
           adb logcat -c || true
-          if [ "$W" -gt "$H" ]; then tap_frac 0.583 0.24; else tap_frac 0.5 0.225; fi
+          if [ "$W" -gt "$H" ]; then tap_frac 0.385 0.335; else tap_frac 0.5 0.225; fi
           sleep 5; shot 20-after-power
           for poll in 1 2 3 4 5 6 7 8; do
             if tap_text "OK"; then echo "consent OK tapped on poll $poll"; break; fi
@@ -245,7 +245,7 @@ jobs:
           adb logcat -d > shots/logcat-after-connect.txt 2>&1 || true
           shot 22-connected-state
           # Disconnect again (same power position).
-          if [ "$W" -gt "$H" ]; then tap_frac 0.583 0.24; else tap_frac 0.5 0.225; fi
+          if [ "$W" -gt "$H" ]; then tap_frac 0.385 0.335; else tap_frac 0.5 0.225; fi
           sleep 6; shot 23-after-disconnect
           # Second attempt with a manually picked first-row server
           # (portrait only): exercises the other provider/engine path
@@ -255,7 +255,7 @@ jobs:
             tap_frac 0.5 0.435
             sleep 3; shot 24-after-row-tap
             tap_tab 0 "Connect"; sleep 4
-            if [ "$W" -gt "$H" ]; then tap_frac 0.583 0.24; else tap_frac 0.5 0.225; fi
+            if [ "$W" -gt "$H" ]; then tap_frac 0.385 0.335; else tap_frac 0.5 0.225; fi
             sleep 5; shot 25-manual-after-power
             for poll in 1 2 3 4 5 6; do
               if tap_text "OK"; then break; fi
@@ -270,7 +270,7 @@ jobs:
             done
             shot 26-manual-state
             adb shell ip addr > shots/ip-addr-manual.txt 2>&1 || true
-            if [ "$W" -gt "$H" ]; then tap_frac 0.583 0.24; else tap_frac 0.5 0.225; fi
+            if [ "$W" -gt "$H" ]; then tap_frac 0.385 0.335; else tap_frac 0.5 0.225; fi
             sleep 6; shot 27-manual-disconnected
           fi
           adb logcat -d > shots/logcat.txt 2>&1 || true
