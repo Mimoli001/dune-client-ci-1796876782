@@ -314,7 +314,12 @@ fn initialize_android_environment(
     if path.is_empty() || !path.starts_with('/') {
         return Err("Android returned an invalid app-specific files directory".into());
     }
-    std::env::set_var("DUNE_DATA_DIR", path);
+    std::env::set_var("DUNE_DATA_DIR", &path);
+    // std::env::temp_dir() on Android resolves to /data/local/tmp,
+    // which the app UID cannot write (SELinux/shell-owned). Engine
+    // config temp files (JumpJump/Xray) failed there with EACCES.
+    // Point TMPDIR at the app-owned files dir instead.
+    std::env::set_var("TMPDIR", &path);
 
     drop(env);
     let _ = ANDROID_JVM.set(jvm);

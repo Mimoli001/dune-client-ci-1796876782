@@ -247,6 +247,32 @@ jobs:
           # Disconnect again (same power position).
           if [ "$W" -gt "$H" ]; then tap_frac 0.583 0.24; else tap_frac 0.5 0.225; fi
           sleep 6; shot 23-after-disconnect
+          # Second attempt with a manually picked first-row server
+          # (portrait only): exercises the other provider/engine path
+          # when Auto picked a different core on the first attempt.
+          if [ "$W" -lt "$H" ]; then
+            tap_tab 1 "Locations"; sleep 4
+            tap_frac 0.5 0.435
+            sleep 3; shot 24-after-row-tap
+            tap_tab 0 "Connect"; sleep 4
+            if [ "$W" -gt "$H" ]; then tap_frac 0.583 0.24; else tap_frac 0.5 0.225; fi
+            sleep 5; shot 25-manual-after-power
+            for poll in 1 2 3 4 5 6; do
+              if tap_text "OK"; then break; fi
+              sleep 4
+            done
+            for poll in $(seq 1 15); do
+              adb exec-out screencap -p > /tmp/cur.png 2>/dev/null || true
+              TXT=$(tesseract /tmp/cur.png stdout 2>/dev/null || true)
+              if echo "$TXT" | grep -qw "Connected"; then echo "manual connected (poll $poll)"; break; fi
+              if echo "$TXT" | grep -q "Connection failed"; then echo "manual failed (poll $poll)"; break; fi
+              sleep 10
+            done
+            shot 26-manual-state
+            adb shell ip addr > shots/ip-addr-manual.txt 2>&1 || true
+            if [ "$W" -gt "$H" ]; then tap_frac 0.583 0.24; else tap_frac 0.5 0.225; fi
+            sleep 6; shot 27-manual-disconnected
+          fi
           adb logcat -d > shots/logcat.txt 2>&1 || true
           # Persian pass at the end (fresh data so EN flow above is unaffected).
           # Pill/Continue positions measured from login screenshots per
@@ -255,14 +281,16 @@ jobs:
           adb shell am start -W -n org.dune.client/.MainActivity || true
           sleep 25
           dismiss_anr
-          adb shell input keyevent 111 || true
+          # Force-hide the IME (auto-focused username field opens it and
+          # covers the language pill); BACK/ESC are unreliable here.
+          adb shell ime disable || true
           sleep 2
           if [ "$W" -gt "$H" ]; then tap_frac 0.72 0.765;
           elif [ "$H" -le 1400 ]; then tap_frac 0.34 0.945;
           else tap_frac 0.30 0.715; fi
           sleep 4; shot 30-login-fa
           dismiss_anr
-          adb shell input keyevent 111 || true
+          adb shell ime disable || true
           sleep 2
           if [ "$W" -gt "$H" ]; then tap_frac 0.76 0.635;
           elif [ "$H" -le 1400 ]; then tap_frac 0.5 0.865;
