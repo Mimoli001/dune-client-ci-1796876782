@@ -20,6 +20,17 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/share/boost /opt/ghc /usr/local/.ghcup /usr/local/lib/powershell /opt/hostedtoolcache/CodeQL
           df -h /
+      - uses: actions/cache@v4
+        with:
+          path: |
+            target
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: emu-build-v1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'crates/*/src/*.rs', 'scripts/build-android.sh', 'android/app/build.gradle.kts', 'android/app/proguard-rules.pro') }}
+          restore-keys: |
+            emu-build-v1-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -104,7 +115,15 @@ jobs:
           fi
           echo "Installing $APK"
           adb push "$APK" /data/local/tmp/dune.apk
-          adb shell pm install -r /data/local/tmp/dune.apk
+          installed=""
+          for attempt in 1 2 3 4; do
+            adb shell pm install -r /data/local/tmp/dune.apk || true
+            installed=$(adb shell pm path org.dune.client || true)
+            echo "install attempt $attempt: $installed"
+            [ -n "$installed" ] && break
+            sleep 20
+          done
+          if [ -z "$installed" ]; then echo "APP INSTALL FAILED"; exit 1; fi
           adb shell am start -W -n org.dune.client/.MainActivity || true
           sleep 20
           adb shell pidof org.dune.client > dune-pid.txt || true
