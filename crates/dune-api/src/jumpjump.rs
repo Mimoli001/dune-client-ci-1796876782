@@ -168,7 +168,39 @@ impl JumpJumpPublicProvider {
         Ok(identity)
     }
 
+    /// Both JumpJump endpoints are idempotent for a fixed request body
+    /// (guest login is keyed by device_id, node fetch is a read), and the
+    /// live service intermittently drops connections mid-response
+    /// ("Unexpected EOF"). Retry transport-level failures a bounded
+    /// number of times instead of failing the whole sync on the first
+    /// reset; deterministic errors simply return after the last attempt.
     async fn call_api(
+        &self,
+        endpoint: &url::Url,
+        body: &Value,
+        previous_etag: Option<&str>,
+    ) -> Result<ApiResponse, DuneError> {
+        let mut last_error: Option<DuneError> = None;
+        for attempt in 0..3u32 {
+            match self.call_api_once(endpoint, body, previous_etag).await {
+                Ok(response) => return Ok(response),
+                Err(error) => {
+                    if attempt == 2 {
+                        return Err(error);
+                    }
+                    tracing::warn!(attempt, %error, "JumpJump API call failed; retrying");
+                    last_error = Some(error);
+                    tokio::time::sleep(std::time::Duration::from_millis(
+                        400u64 << attempt,
+                    ))
+                    .await;
+                }
+            }
+        }
+        Err(last_error.expect("retry loop always records an error before ending"))
+    }
+
+    async fn call_api_once(
         &self,
         endpoint: &url::Url,
         body: &Value,

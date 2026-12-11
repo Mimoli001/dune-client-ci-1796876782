@@ -42,11 +42,33 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version: stable }
       - run: scripts/fetch-xray.sh && scripts/build-sing-box.sh
+      # Live-provider calls are intermittently dropped by the upstream
+      # services, so each real-network step gets one shell-level retry.
       - name: Real JumpJump fetch (guest identity + node catalog sync)
-        run: cargo test -p dune-api jumpjump::tests::production_fetches_real_nodes -- --ignored --nocapture
+        run: |
+          for attempt in 1 2; do
+            if cargo test -p dune-api jumpjump::tests::production_fetches_real_nodes -- --ignored --nocapture; then break; fi
+            [ "$attempt" = 2 ] && exit 1
+            sleep 15
+          done
       - name: Real Lantern fetch (identity + config sync)
-        run: cargo test -p dune-api lantern::tests::production_fetches_real_config -- --ignored --nocapture
+        run: |
+          for attempt in 1 2; do
+            if cargo test -p dune-api lantern::tests::production_fetches_real_config -- --ignored --nocapture; then break; fi
+            [ "$attempt" = 2 ] && exit 1
+            sleep 15
+          done
       - name: JumpJump live probe + throughput (all nodes)
-        run: cargo run -p dune-jumpjump --example probe_jumpjump
+        run: |
+          for attempt in 1 2; do
+            if cargo run -p dune-jumpjump --example probe_jumpjump; then break; fi
+            [ "$attempt" = 2 ] && exit 1
+            sleep 15
+          done
       - name: Lantern live probe + throughput (all free-pool servers)
-        run: cargo run -p dune-singbox --example probe_lantern
+        run: |
+          for attempt in 1 2; do
+            if cargo run -p dune-singbox --example probe_lantern; then break; fi
+            [ "$attempt" = 2 ] && exit 1
+            sleep 15
+          done
