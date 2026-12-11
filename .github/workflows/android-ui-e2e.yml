@@ -196,6 +196,11 @@ jobs:
           }
           swipe_up(){ adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 300 || true; }
           shot 01-login
+          # Auto-focused username opens the IME over the Continue button
+          # on shorter screens; disable it for the rest of the walk
+          # (no text entry is needed by the harness).
+          adb shell ime disable || true
+          sleep 2
           continued=""
           for try in 1 2 3; do
             dismiss_anr
