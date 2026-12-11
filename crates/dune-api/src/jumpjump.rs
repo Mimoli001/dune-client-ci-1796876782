@@ -1065,17 +1065,30 @@ mod tests {
         assert_eq!(reloaded_identity.device_id, identity.device_id);
         assert_eq!(reloaded_identity.authorization, identity.authorization);
         let refreshed = reloaded.fetch(None).await.unwrap();
-        let original_ids = snapshot
+        // The live guest catalog rotates between requests (observed: only
+        // part of a 6-node snapshot survives a few seconds), so exact set
+        // equality is not a property of the provider. What must hold is
+        // deterministic identity: every node present in both snapshots
+        // maps to the same UUID with byte-identical payload.
+        let refreshed_ids: std::collections::BTreeSet<_> =
+            refreshed.servers.iter().map(|server| server.id).collect();
+        let common: Vec<_> = snapshot
             .servers
             .iter()
-            .map(|server| server.id)
-            .collect::<std::collections::BTreeSet<_>>();
-        let refreshed_ids = refreshed
-            .servers
-            .iter()
-            .map(|server| server.id)
-            .collect::<std::collections::BTreeSet<_>>();
-        assert_eq!(original_ids, refreshed_ids);
+            .filter(|server| refreshed_ids.contains(&server.id))
+            .collect();
+        assert!(
+            !common.is_empty(),
+            "no stable node across two live fetches"
+        );
+        for server in common {
+            let again = refreshed
+                .servers
+                .iter()
+                .find(|candidate| candidate.id == server.id)
+                .unwrap();
+            assert_eq!(again.payload, server.payload);
+        }
     }
 
     #[test]
