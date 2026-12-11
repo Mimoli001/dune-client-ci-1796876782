@@ -201,7 +201,7 @@ jobs:
             dismiss_anr
             # Login auto-focuses the username field and the IME covers
             # the Continue button; BACK hides the IME when it is open.
-            adb shell input keyevent 4 || true
+            adb shell input keyevent 111 || true
             sleep 2
             if tap_text "Continue"; then continued=1; break; fi
             sleep 3
@@ -255,14 +255,14 @@ jobs:
           adb shell am start -W -n org.dune.client/.MainActivity || true
           sleep 25
           dismiss_anr
-          adb shell input keyevent 4 || true
+          adb shell input keyevent 111 || true
           sleep 2
           if [ "$W" -gt "$H" ]; then tap_frac 0.72 0.765;
           elif [ "$H" -le 1400 ]; then tap_frac 0.34 0.945;
           else tap_frac 0.30 0.715; fi
           sleep 4; shot 30-login-fa
           dismiss_anr
-          adb shell input keyevent 4 || true
+          adb shell input keyevent 111 || true
           sleep 2
           if [ "$W" -gt "$H" ]; then tap_frac 0.76 0.635;
           elif [ "$H" -le 1400 ]; then tap_frac 0.5 0.865;

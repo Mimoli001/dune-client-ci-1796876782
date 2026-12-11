@@ -106,11 +106,17 @@ class DuneVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             Libbox.setup(setup)
             Libbox.registerLocalDNSTransport(resolver)
             Libbox.setLocale(resources.configuration.locales[0].toLanguageTag())
-            val server = CommandServer(this, 0)
+            // maxLines=0 would discard the engine log buffer entirely,
+            // leaving startup failures with no diagnostics at all.
+            val server = CommandServer(this, 800)
             commandServer = server
             val service = Libbox.newService(withTun(request.config), this)
             boxService = service
             server.setService(service)
+            ensureActive(request)
+            // CommandServer.start() only opens the command socket; the
+            // box itself (tun, APIs, outbounds) starts via BoxService.
+            service.start()
             ensureActive(request)
             server.start()
             ensureActive(request)
@@ -398,6 +404,7 @@ class DuneVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         runCatching { boxService?.close() }
         boxService = service
         commandServer?.setService(service)
+        service.start()
     }
 
     override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus().apply {
