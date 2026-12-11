@@ -65,12 +65,22 @@ impl ProxyEngine for AndroidSingBoxEngine {
             api_port,
             stopped: false,
         };
+        // The router JNI call returns once the service reports started,
+        // but libbox binds its stats API asynchronously and can take
+        // many seconds on slow/laggy devices (observed >20s under an
+        // emulated CPU). Poll against a wall-clock deadline instead of
+        // a fixed attempt count, which burned through fast-refused
+        // connects in a few seconds and reported "transport error".
         let mut last = None;
-        for _ in 0..25 {
-            sleep(Duration::from_millis(120)).await;
+        let deadline = Instant::now() + Duration::from_secs(180);
+        loop {
+            sleep(Duration::from_millis(200)).await;
             match session.traffic().await {
                 Ok(_) => return Ok(Box::new(session)),
                 Err(e) => last = Some(e),
+            }
+            if Instant::now() >= deadline {
+                break;
             }
         }
         let mut session = session;

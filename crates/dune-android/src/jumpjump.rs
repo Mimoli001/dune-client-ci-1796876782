@@ -151,9 +151,14 @@ impl ProxyEngine for AndroidJumpJumpEngine {
                     .map(|session| Box::new(session) as Box<dyn ProxySession>);
             }
         };
+        // Deadline-based readiness wait: libbox startup latency varies
+        // wildly across devices (seconds on real hardware, tens of
+        // seconds under emulated CPUs), so a fixed attempt count is
+        // not a reliable readiness bound.
         let mut last = None;
-        for _ in 0..40 {
-            sleep(Duration::from_millis(125)).await;
+        let deadline = Instant::now() + Duration::from_secs(180);
+        loop {
+            sleep(Duration::from_millis(200)).await;
             match session.traffic().await {
                 Ok(_) if session.local_proxy_ready().await => return Ok(Box::new(session)),
                 Ok(_) => {
@@ -162,6 +167,9 @@ impl ProxyEngine for AndroidJumpJumpEngine {
                     ));
                 }
                 Err(error) => last = Some(error),
+            }
+            if Instant::now() >= deadline {
+                break;
             }
         }
         let _ = session.stop().await;
