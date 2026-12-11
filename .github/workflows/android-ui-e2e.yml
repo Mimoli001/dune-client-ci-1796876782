@@ -198,21 +198,23 @@ jobs:
           swipe_up(){ adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 300 || true; }
           shot 01-login
           # Auto-focused username opens the IME over the Continue button
-          # on shorter screens; disable it for the rest of the walk
-          # (no text entry is needed by the harness).
-          adb shell ime disable || true
+          # on shorter screens; disable the current IME (by id) for the
+          # rest of the walk (no text entry is needed by the harness).
+          IME_ID=$(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')
+          echo "IME_ID=$IME_ID"
+          [ -n "$IME_ID" ] && adb shell ime disable "$IME_ID" || true
           sleep 2
           continued=""
           for try in 1 2 3; do
             dismiss_anr
-            # Login auto-focuses the username field and the IME covers
-            # the Continue button; BACK hides the IME when it is open.
-            adb shell input keyevent 111 || true
-            sleep 2
             if tap_text "Continue"; then continued=1; break; fi
             sleep 3
           done
-          [ -n "$continued" ] || tap_frac 0.5 0.60
+          if [ -z "$continued" ]; then
+            if [ "$W" -gt "$H" ]; then tap_frac 0.76 0.635;
+            elif [ "$H" -le 1400 ]; then tap_frac 0.5 0.80;
+            else tap_frac 0.5 0.60; fi
+          fi
           sleep 30
           shot 02-home
           dismiss_anr
@@ -290,14 +292,16 @@ jobs:
           dismiss_anr
           # Force-hide the IME (auto-focused username field opens it and
           # covers the language pill); BACK/ESC are unreliable here.
-          adb shell ime disable || true
+          IME_ID=$(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')
+          [ -n "$IME_ID" ] && adb shell ime disable "$IME_ID" || true
           sleep 2
           if [ "$W" -gt "$H" ]; then tap_frac 0.72 0.765;
           elif [ "$H" -le 1400 ]; then tap_frac 0.34 0.945;
           else tap_frac 0.30 0.715; fi
           sleep 4; shot 30-login-fa
           dismiss_anr
-          adb shell ime disable || true
+          IME_ID=$(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')
+          [ -n "$IME_ID" ] && adb shell ime disable "$IME_ID" || true
           sleep 2
           if [ "$W" -gt "$H" ]; then tap_frac 0.76 0.635;
           elif [ "$H" -le 1400 ]; then tap_frac 0.5 0.865;
