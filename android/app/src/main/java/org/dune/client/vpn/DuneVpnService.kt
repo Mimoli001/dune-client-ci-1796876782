@@ -346,6 +346,12 @@ class DuneVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         defaultCallback = null
     }
 
+    // Go's netip.ParsePrefix rejects IPv6 zone suffixes ("fe80::1%wlan0/64")
+    // and panics the whole process when link-local addresses (which
+    // carry a zone on Android) are passed through verbatim.
+    private fun stripZone(address: InetAddress?): String =
+        address?.hostAddress?.substringBefore('%').orEmpty()
+
     override fun getInterfaces(): NetworkInterfaceIterator {
         val result = mutableListOf<NetworkInterface>()
         val javaInterfaces = runCatching { JavaNetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }.getOrDefault(emptyList())
@@ -358,9 +364,9 @@ class DuneVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 this.name = name
                 index = java?.index ?: runCatching { Os.if_nametoindex(name) }.getOrDefault(0)
                 mtu = java?.mtu ?: if (Build.VERSION.SDK_INT >= 29) properties.mtu.takeIf { it > 0 } ?: 1500 else 1500
-                addresses = StringArray(java?.interfaceAddresses?.map { "${it.address.hostAddress}/${it.networkPrefixLength}" }?.iterator()
-                    ?: properties.linkAddresses.map { "${it.address.hostAddress}/${it.prefixLength}" }.iterator())
-                dnsServer = StringArray(properties.dnsServers.mapNotNull { it.hostAddress }.iterator())
+                addresses = StringArray(java?.interfaceAddresses?.map { "${stripZone(it.address)}/${it.networkPrefixLength}" }?.iterator()
+                    ?: properties.linkAddresses.map { "${stripZone(it.address)}/${it.prefixLength}" }.iterator())
+                dnsServer = StringArray(properties.dnsServers.map { stripZone(it) }.filter { it.isNotEmpty() }.iterator())
                 type = when {
                     capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> Libbox.InterfaceTypeWIFI
                     capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Libbox.InterfaceTypeCellular
@@ -456,7 +462,7 @@ class DuneVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     ctx.errorCode(3)
                     return
                 }
-                ctx.success(answer.mapNotNull { it.hostAddress }.joinToString("\n"))
+                ctx.success(answer.map { stripZone(it) }.filter { it.isNotEmpty() }.joinToString("\n"))
                 return
             }
             val latch = CountDownLatch(1)
@@ -470,7 +476,7 @@ class DuneVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             val callback = object : DnsResolver.Callback<Collection<InetAddress>> {
                 override fun onAnswer(answer: Collection<InetAddress>, rcode: Int) {
                     if (rcode == 0) {
-                        ctx.success(answer.mapNotNull { it.hostAddress }.joinToString("\n"))
+                        ctx.success(answer.map { stripZone(it) }.filter { it.isNotEmpty() }.joinToString("\n"))
                     } else {
                         ctx.errorCode(rcode)
                     }
