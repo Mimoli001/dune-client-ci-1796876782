@@ -33,7 +33,7 @@ use dune_xray::stats_singbox::{
     QueryStatsRequest as SingBoxQuery,
 };
 
-const PREFLIGHT_TIMEOUT: Duration = Duration::from_secs(10);
+const PREFLIGHT_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_PREFLIGHT_STREAM_BYTES: usize = 16 * 1024;
 const MAX_DIAGNOSTIC_BYTES: usize = 2048;
 
@@ -984,9 +984,14 @@ impl ProxyEngine for JumpJumpEngine {
             probe_url: self.probe_url.clone(),
             _config_file: Some(prepared.config_file),
         };
+        // Deadline-based readiness: sidecar startup latency varies
+        // from milliseconds on desktop to tens of seconds under
+        // emulated/slow CPUs; a fixed 40x125ms budget misreported
+        // slow-but-healthy starts as failures.
         let mut last_error = None;
-        for _ in 0..40 {
-            sleep(Duration::from_millis(125)).await;
+        let deadline = Instant::now() + Duration::from_secs(60);
+        loop {
+            sleep(Duration::from_millis(200)).await;
             if let Some(status) = session
                 .child
                 .as_mut()
@@ -1008,6 +1013,9 @@ impl ProxyEngine for JumpJumpEngine {
                     ));
                 }
                 Err(error) => last_error = Some(error),
+            }
+            if Instant::now() >= deadline {
+                break;
             }
         }
         let _ = session.stop().await;

@@ -117,6 +117,7 @@ jobs:
           Xvfb :99 -screen 0 1280x720x24 &
           $ANDROID_HOME/emulator/emulator -avd dune -no-window -no-audio -no-boot-anim -accel off -gpu swiftshader_indirect -memory 3072 -port 5554 > emulator.log 2>&1 &
           adb wait-for-device
+          adb logcat -G 8M || true
           for i in $(seq 1 120); do
             B=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
             echo "boot attempt $i: $B"
@@ -274,6 +275,7 @@ jobs:
               sleep 10
             done
             shot 26-manual-state
+            adb logcat -d > shots/logcat-manual.txt 2>&1 || true
             adb shell ip addr > shots/ip-addr-manual.txt 2>&1 || true
             if [ "$W" -gt "$H" ]; then tap_frac 0.385 0.335; else tap_frac 0.5 0.225; fi
             sleep 6; shot 27-manual-disconnected
