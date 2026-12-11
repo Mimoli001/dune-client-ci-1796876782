@@ -199,6 +199,10 @@ jobs:
           continued=""
           for try in 1 2 3; do
             dismiss_anr
+            # Login auto-focuses the username field and the IME covers
+            # the Continue button; BACK hides the IME when it is open.
+            adb shell input keyevent 4 || true
+            sleep 2
             if tap_text "Continue"; then continued=1; break; fi
             sleep 3
           done
@@ -224,7 +228,16 @@ jobs:
             if tap_text "Allow"; then echo "consent Allow tapped on poll $poll"; break; fi
             sleep 4
           done
-          sleep 25; shot 21-after-consent-wait
+          # libbox startup is slow on emulated CPUs; wait for the real
+          # Connected state (capital C chip) instead of a fixed sleep.
+          for poll in $(seq 1 15); do
+            adb exec-out screencap -p > /tmp/cur.png 2>/dev/null || true
+            TXT=$(tesseract /tmp/cur.png stdout 2>/dev/null || true)
+            if echo "$TXT" | grep -qw "Connected"; then echo "connected state reached (poll $poll)"; break; fi
+            if echo "$TXT" | grep -q "Connection failed"; then echo "connection failed state (poll $poll)"; break; fi
+            sleep 10
+          done
+          shot 21-after-consent-wait
           adb shell dumpsys connectivity > shots/connectivity.txt 2>&1 || true
           adb shell ip addr > shots/ip-addr.txt 2>&1 || true
           adb shell ping -c 3 -W 3 1.1.1.1 > shots/ping.txt 2>&1 || true
@@ -236,14 +249,24 @@ jobs:
           sleep 6; shot 23-after-disconnect
           adb logcat -d > shots/logcat.txt 2>&1 || true
           # Persian pass at the end (fresh data so EN flow above is unaffected).
+          # Pill/Continue positions measured from login screenshots per
+          # size class; OCR-ara hallucinates on Latin text, so fractions.
           adb shell pm clear org.dune.client || true
           adb shell am start -W -n org.dune.client/.MainActivity || true
           sleep 25
           dismiss_anr
-          if tap_text_ara "فارسی"; then :; elif [ "$H" -le 1400 ]; then tap_frac 0.33 0.94; else tap_frac 0.33 0.72; fi
+          adb shell input keyevent 4 || true
+          sleep 2
+          if [ "$W" -gt "$H" ]; then tap_frac 0.72 0.765;
+          elif [ "$H" -le 1400 ]; then tap_frac 0.34 0.945;
+          else tap_frac 0.30 0.715; fi
           sleep 4; shot 30-login-fa
           dismiss_anr
-          tap_text_ara "ادامه" || tap_frac 0.5 0.60
+          adb shell input keyevent 4 || true
+          sleep 2
+          if [ "$W" -gt "$H" ]; then tap_frac 0.76 0.635;
+          elif [ "$H" -le 1400 ]; then tap_frac 0.5 0.865;
+          else tap_frac 0.5 0.60; fi
           sleep 30; shot 31-home-fa
           adb shell pidof org.dune.client > dune-pid.txt || true
           cat dune-pid.txt
