@@ -1,0 +1,75 @@
+name: rebuild-go-libs-16k
+# One-off job: rebuild the Go native libraries with 16 KiB page-size
+# alignment (external linkmode) and verify ELF LOAD alignment.
+# Uploads libxrayjump.so (arm64-v8a, x86_64) and libbox.aar as artifacts
+# so they can be committed back without rebuilding on every run.
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/release-crash-16k]
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'ndk;26.1.10909125'
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - name: Rebuild XrayJump (libxrayjump.so)
+        env:
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
+        run: scripts/build-android-xray.sh
+      - name: Rebuild libbox.aar (sing-box via gomobile)
+        env:
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
+          GOMOBILE_TARGET: 'android/arm64,android/amd64'
+        run: scripts/build-android-router.sh
+      - name: Verify 16 KiB ELF alignment
+        run: |
+          python3 - <<'PY'
+          import zipfile, struct, io, sys
+          def load_aligns(data):
+              phoff, = struct.unpack_from('<Q', data, 32)
+              entsz, num = struct.unpack_from('<HH', data, 54)
+              res=[]
+              for i in range(num):
+                  vals = struct.unpack_from('<IIQQQQQQ', data, phoff+i*entsz)
+                  if vals[0]==1: res.append(vals[7])
+              return res
+          targets=[]
+          for abi in ('arm64-v8a','x86_64'):
+              targets.append((f'libxrayjump {abi}', open(f'android/app/src/main/jniLibs/{abi}/libxrayjump.so','rb').read()))
+          aar=zipfile.ZipFile('android/app/libs/libbox.aar')
+          for n in aar.namelist():
+              if n.endswith('libgojni.so'):
+                  targets.append((f'libgojni {n}', aar.read(n)))
+          bad=[]
+          for name,data in targets:
+              al=load_aligns(data)
+              print(name, [hex(a) for a in al])
+              if not al or min(al) < 0x4000: bad.append(name)
+          if bad:
+              print('NOT 16KiB aligned:', bad); sys.exit(1)
+          print('All Go libraries are 16 KiB aligned.')
+          PY
+      - name: Upload rebuilt libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: go-libs-16k
+          path: |
+            android/app/src/main/jniLibs/arm64-v8a/libxrayjump.so
+            android/app/src/main/jniLibs/x86_64/libxrayjump.so
+            android/app/libs/libbox.aar
+          if-no-files-found: error

@@ -43,7 +43,9 @@ build_target() {
     cd "$SOURCE"
     export CGO_ENABLED=1 GOOS=android GOARCH="$goarch" CC="$TOOLCHAIN/bin/$compiler"
     if [[ -n "$goarm" ]]; then export GOARM="$goarm"; fi
-    go build -trimpath -buildmode=pie -ldflags='-s -w' -o "$output" ./main
+    # External linking with a 16 KiB max page size: Android devices with
+    # 16 KiB pages (Android 15+) refuse to load 4 KiB-aligned libraries.
+    go build -trimpath -buildmode=pie -ldflags='-s -w -linkmode=external -extldflags=-Wl,-z,max-page-size=16384' -o "$output" ./main
   )
   chmod 0755 "$output"
 }

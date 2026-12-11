@@ -17,7 +17,11 @@ trap 'rm -rf "$WORK"' EXIT
 git clone --quiet --shared "$SRC" "$WORK/sing-box"
 cd "$WORK/sing-box"
 go get "golang.org/x/mobile/bind@$GOMOBILE_VERSION"
+# External linking with a 16 KiB max page size so libgojni.so loads on
+# Android devices with 16 KiB pages (Android 15+), which reject the
+# Go linker's default 4 KiB segment alignment.
 "$(go env GOPATH)/bin/gomobile" bind -target "${GOMOBILE_TARGET:-android}" -androidapi 24 \
   -javapkg io.nekohasekai \
   -tags 'with_gvisor,with_quic,with_wireguard,with_utls,with_ech,with_clash_api,with_v2ray_api' \
+  -ldflags='-linkmode=external -extldflags=-Wl,-z,max-page-size=16384' \
   -o "$ROOT/android/app/libs/libbox.aar" ./experimental/libbox

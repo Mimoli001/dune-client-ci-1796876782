@@ -11,5 +11,11 @@
     public static java.lang.String nativeBinaryPath(java.lang.String);
     public static void onConsentResult(boolean);
     public static void requestStop(android.content.Context);
+    public static boolean protectFd(int);
+}
+# Called by name from Rust (android_ui_preferences) through JNI.
+-keepclassmembers class org.dune.client.MainActivity {
+    public boolean isSystemDarkMode();
+    public boolean isReduceMotionEnabled();
 }
 -dontwarn org.slf4j.**
