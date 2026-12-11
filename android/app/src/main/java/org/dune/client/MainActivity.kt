@@ -25,12 +25,13 @@ class MainActivity : NativeActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Keep the Slint surface inside the system-bar insets. Without
-        // this, targetSdk 35 edge-to-edge enforcement draws the app
-        // under the navigation bar, hiding the bottom tab bar behind
-        // the system buttons (and stealing its touches).
-        WindowCompat.setDecorFitsSystemWindows(window, true)
         super.onCreate(savedInstanceState)
+        // Keep the Slint surface inside the system-bar insets where the
+        // platform allows it. The Slint Android backend may still draw
+        // edge-to-edge (immersive), so the UI additionally receives the
+        // navigation-bar inset explicitly (systemNavInsetBottomDp) and
+        // pads the bottom navigation by that amount.
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         current = this
         DuneVpnService.prepare = { ->
             val intent = VpnService.prepare(this)
@@ -55,6 +56,36 @@ class MainActivity : NativeActivity() {
             preferences.edit().putBoolean(NOTIFICATION_PERMISSION_ASKED, true).apply()
             requestPermissions(arrayOf(permission), NOTIFICATION_PERMISSION_REQUEST)
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            WindowCompat.setDecorFitsSystemWindows(window, true)
+        }
+    }
+
+    // Bottom system-bar inset in dp, read by Rust through JNI and fed
+    // to the Slint layout so the bottom tab bar clears the system
+    // navigation buttons even when the backend draws edge-to-edge.
+    fun systemNavInsetBottomDp(): Int {
+        val density = resources.displayMetrics.density
+        val px = try {
+            val insets = window.decorView.rootWindowInsets
+            if (insets != null) {
+                insets.getInsets(android.view.WindowInsets.Type.systemBars()).bottom
+            } else {
+                0
+            }
+        } catch (_: Exception) {
+            0
+        }
+        val fromInsets = if (density > 0f) px / density else 0f
+        if (fromInsets >= 1f) return fromInsets.toInt()
+        val fallbackId = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        if (fallbackId == 0) return 0
+        val fallbackPx = resources.getDimensionPixelSize(fallbackId)
+        return if (density > 0f) (fallbackPx / density).toInt() else 0
     }
 
     fun isSystemDarkMode(): Boolean =

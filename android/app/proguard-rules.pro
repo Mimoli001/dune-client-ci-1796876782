@@ -17,5 +17,6 @@
 -keepclassmembers class org.dune.client.MainActivity {
     public boolean isSystemDarkMode();
     public boolean isReduceMotionEnabled();
+    public int systemNavInsetBottomDp();
 }
 -dontwarn org.slf4j.**

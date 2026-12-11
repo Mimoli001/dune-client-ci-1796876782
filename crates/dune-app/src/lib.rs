@@ -341,6 +341,22 @@ pub fn android_ui_preferences() -> (bool, bool) {
     (dark, reduced)
 }
 
+/// Bottom system navigation-bar inset in dp (0 when unavailable).
+/// Queried by name through JNI, like the UI preferences above.
+#[cfg(target_os = "android")]
+pub fn system_nav_inset_bottom_dp() -> i32 {
+    let (Some(jvm), Some(activity)) = (ANDROID_JVM.get(), ANDROID_ACTIVITY.get()) else {
+        return 0;
+    };
+    let Ok(mut env) = jvm.attach_current_thread() else {
+        return 0;
+    };
+    env.call_method(&activity.as_obj(), "systemNavInsetBottomDp", "()I", &[])
+        .and_then(|value| value.i())
+        .unwrap_or(0)
+        .max(0)
+}
+
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub fn android_main(app: slint::android::AndroidApp) {
@@ -619,6 +635,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     sync_ui(&app, &core, &shared);
     phase_ready_if_guest(&app, &core);
     set_system_dark(&app);
+    set_system_nav_inset(&app);
     install_callbacks(&app, &core, &runtime, &shared);
     install_event_bridge(&app, &core, &runtime, &shared);
     install_timers(&app, &core, &runtime, &shared);

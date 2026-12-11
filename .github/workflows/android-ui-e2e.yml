@@ -146,10 +146,14 @@ jobs:
           sleep 15
           shot(){ adb exec-out screencap -p > "shots/$1.png" || true; echo "shot $1"; }
           tap_text(){
-            word=$1; mode=${2:-first}
+            word=$1; mode=${2:-first}; maxy=${3:-$H}
             adb exec-out screencap -p > /tmp/cur.png 2>/dev/null || true
             xy=$(python3 /tmp/ocr_tap.py /tmp/cur.png "$word" "$mode" 2>/dev/null || true)
-            if [ -n "$xy" ]; then echo "tap_text $word -> $xy"; adb shell input tap $xy; return 0; fi
+            if [ -n "$xy" ]; then
+              y=${xy##* }
+              if [ "$y" -gt "$maxy" ]; then echo "tap_text $word rejected (y=$y > $maxy, inside system bar?)"; return 1; fi
+              echo "tap_text $word -> $xy"; adb shell input tap $xy; return 0
+            fi
             echo "tap_text not found: $word"; return 1
           }
           dismiss_anr(){ tap_text "Wait" || true; sleep 2; }
@@ -159,9 +163,10 @@ jobs:
           }
           tap_tab(){
             idx=$1; label=$2
+            tab_maxy=$((H - SYSBAR - 10))
             if [ "$label" = "Connect" ]; then
-              if tap_text "$label" lowest; then return 0; fi
-            elif tap_text "$label"; then
+              if tap_text "$label" lowest "$tab_maxy"; then return 0; fi
+            elif tap_text "$label" first "$tab_maxy"; then
               return 0
             fi
             if [ "$W" -gt "$H" ]; then
