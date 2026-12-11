@@ -247,7 +247,10 @@ export component AppWindow inherits Window {
     if root.phase == AppPhase.ready: page-scroll := ScrollView {
         // One shared ScrollView hosts every page; reset its offset on
         // tab switch instead of landing mid-content of the new page.
-        changed root.current-page => { page-scroll.viewport-y = 0; }
+        // (Watched via an own property: Slint changed-handlers can only
+        // attach to properties of the element that declares them.)
+        property <Page> watched-page: root.current-page;
+        changed watched-page => { page-scroll.viewport-y = 0; }
         x: root.compact ? 0 : root.rtl ? 0 : 212px;
         y: 0;
         width: root.compact ? parent.width : parent.width - 212px;
