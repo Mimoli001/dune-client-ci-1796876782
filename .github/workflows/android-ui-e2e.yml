@@ -1,0 +1,209 @@
+name: android-ui-e2e
+# Screenshot matrix + real connect attempt inside the Android app.
+# For each screen size: boots the emulator, installs the debug APK,
+# walks every page (home/locations/routing/usage/profile/settings,
+# incl. scrolled variants), taps the power button, answers the system
+# VPN consent dialog, and captures the resulting state + connectivity
+# dumps. Navigation prefers accessibility labels (uiautomator) with
+# relative-coordinate fallbacks. Diagnostic run: only a dead app
+# process fails the job; tap misses are visible in the screenshots.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: small, device: pixel_6, lcd_w: 720, lcd_h: 1280, lcd_density: 320 }
+          - { name: standard, device: pixel_6, lcd_w: 1080, lcd_h: 2400, lcd_density: 420 }
+          - { name: tablet, device: pixel_tablet, lcd_w: 2560, lcd_h: 1600, lcd_density: 320 }
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with: { persist-credentials: false }
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/share/boost /opt/ghc /usr/local/.ghcup /usr/local/lib/powershell /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/cache@v4
+        with:
+          path: |
+            target
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: emu-build-v1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'crates/*/src/*.rs', 'scripts/build-android.sh', 'android/app/build.gradle.kts', 'android/app/proguard-rules.pro') }}
+          restore-keys: |
+            emu-build-v1-
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-30 platforms;android-35 build-tools;35.0.0 emulator ndk;26.1.10909125'
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1 && rustup target add aarch64-linux-android x86_64-linux-android
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-ndk }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
+      - name: Build native libraries and release APKs
+        env:
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
+          ANDROID_JAR: ${{ env.ANDROID_HOME }}/platforms/android-35/android.jar
+        run: scripts/build-android.sh
+      - name: Build debug APK for the emulator
+        env:
+          DUNE_JUMPJUMP_ASSET_DIR: ${{ github.workspace }}/android/app/build/generated/dune-assets
+        run: android/gradlew -p android :app:assembleDebug --console=plain
+      - name: Write accessibility tap helper
+        run: |
+          cat > /tmp/tap.py <<'PY'
+          import re, sys
+          pat = sys.argv[1]
+          try:
+              xml = open('/tmp/ui-dump.xml', encoding='utf-8', errors='ignore').read()
+          except OSError:
+              sys.exit(1)
+          for m in re.finditer(r'<node[^>]*>', xml):
+              node = m.group(0)
+              if pat in node:
+                  b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+                  if b:
+                      x1, y1, x2, y2 = map(int, b.groups())
+                      if x2 > x1 and y2 > y1:
+                          print((x1 + x2) // 2, (y1 + y2) // 2)
+                          sys.exit(0)
+          sys.exit(1)
+          PY
+          python3 -c "import ast; ast.parse(open('/tmp/tap.py').read()); print('tap.py OK')"
+      - name: Boot emulator, walk UI and attempt real connect
+        env:
+          DISPLAY: ":99"
+          MATRIX_NAME: ${{ matrix.name }}
+          MATRIX_DEVICE: ${{ matrix.device }}
+          LCD_W: ${{ matrix.lcd_w }}
+          LCD_H: ${{ matrix.lcd_h }}
+          LCD_DENSITY: ${{ matrix.lcd_density }}
+        run: |
+          set -x
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "system-images;android-30;default;x86_64" >/dev/null 2>&1 || true
+          export ANDROID_AVD_HOME="$HOME/.config/.android/avd"
+          echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n dune -k "system-images;android-30;default;x86_64" -d "$MATRIX_DEVICE" --force > avd-create.log 2>&1 || true
+          CFG="$ANDROID_AVD_HOME/dune.avd/config.ini"
+          sed -i "s/^hw.lcd.width=.*/hw.lcd.width=$LCD_W/" "$CFG"
+          sed -i "s/^hw.lcd.height=.*/hw.lcd.height=$LCD_H/" "$CFG"
+          sed -i "s/^hw.lcd.density=.*/hw.lcd.density=$LCD_DENSITY/" "$CFG"
+          grep "hw.lcd" "$CFG" || true
+          Xvfb :99 -screen 0 1280x720x24 &
+          $ANDROID_HOME/emulator/emulator -avd dune -no-window -no-audio -no-boot-anim -accel off -gpu swiftshader_indirect -memory 3072 -port 5554 > emulator.log 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 120); do
+            B=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            echo "boot attempt $i: $B"
+            [ "$B" = "1" ] && break
+            sleep 10
+          done
+          echo "Boot done; install and launch ($MATRIX_NAME)"
+          adb shell input keyevent 82 || true
+          SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | tail -n 1 | sed 's/.*: //')
+          W=${SIZE%x*}; H=${SIZE#*x}
+          echo "screen ${W}x${H}"
+          mkdir -p shots
+          APK=$(find android/app/build/outputs/apk/debug -name '*x86_64*debug*.apk' | head -n 1)
+          echo "APK=$APK"
+          adb push "$APK" /data/local/tmp/dune.apk
+          installed=""
+          for attempt in 1 2 3 4; do
+            adb shell pm install -r /data/local/tmp/dune.apk || true
+            installed=$(adb shell pm path org.dune.client || true)
+            echo "install attempt $attempt: $installed"
+            [ -n "$installed" ] && break
+            sleep 20
+          done
+          if [ -z "$installed" ]; then echo "APP INSTALL FAILED"; exit 1; fi
+          adb shell am start -W -n org.dune.client/.MainActivity || true
+          sleep 15
+          shot(){ adb exec-out screencap -p > "shots/$1.png" || true; echo "shot $1"; }
+          tap_label(){
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            adb exec-out cat /sdcard/ui.xml > /tmp/ui-dump.xml 2>/dev/null || true
+            cp -f /tmp/ui-dump.xml "shots/dump-$(date +%s%N).xml" 2>/dev/null || true
+            xy=$(python3 /tmp/tap.py "$1" 2>/dev/null || true)
+            if [ -n "$xy" ]; then echo "tap_label $1 -> $xy"; adb shell input tap $xy; return 0; fi
+            echo "tap_label not found: $1"; return 1
+          }
+          tap_frac(){
+            x=$(python3 -c "print(int(float('$1')*$W))"); y=$(python3 -c "print(int(float('$2')*$H))")
+            echo "tap_frac $1 $2 -> $x $y"; adb shell input tap $x $y || true
+          }
+          tap_tab(){
+            idx=$1; label=$2
+            if tap_label "$label"; then return 0; fi
+            if [ "$W" -gt "$H" ]; then
+              tap_frac 0.045 "$(python3 -c "print(($idx+0.5)/6)")"
+            else
+              tap_frac "$(python3 -c "print(($idx+0.5)/6)")" 0.955
+            fi
+          }
+          swipe_up(){ adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 300 || true; }
+          shot 01-login
+          tap_label "Continue with public configs" || tap_frac 0.5 0.60
+          sleep 30
+          shot 02-home
+          tap_tab 1 "Locations"; sleep 4; shot 03-locations; swipe_up; sleep 2; shot 03b-locations-scrolled
+          tap_tab 2 "Routing"; sleep 4; shot 04-routing; swipe_up; sleep 2; shot 04b-routing-scrolled
+          tap_tab 3 "Usage"; sleep 4; shot 05-usage; swipe_up; sleep 2; shot 05b-usage-scrolled
+          tap_tab 4 "Profile"; sleep 4; shot 06-profile; swipe_up; sleep 2; shot 06b-profile-scrolled
+          tap_tab 5 "Settings"; sleep 4; shot 07-settings; swipe_up; sleep 2; shot 07b-settings-scrolled
+          tap_tab 0 "Connect"; sleep 4; shot 08-home-back
+          # Real connect attempt: power button, then system VPN consent.
+          tap_label "Toggle VPN connection" || tap_frac 0.5 0.38
+          sleep 5; shot 20-after-power
+          sleep 5
+          tap_label "OK" || tap_label "Allow" || true
+          sleep 25; shot 21-after-consent-wait
+          adb shell dumpsys connectivity > shots/connectivity.txt 2>&1 || true
+          adb shell ip addr > shots/ip-addr.txt 2>&1 || true
+          adb shell ping -c 3 -W 3 1.1.1.1 > shots/ping.txt 2>&1 || true
+          adb shell dumpsys activity top > shots/top-activity.txt 2>&1 || true
+          shot 22-connected-state
+          # Disconnect again.
+          tap_label "Toggle VPN connection" || tap_frac 0.5 0.38
+          sleep 6; shot 23-after-disconnect
+          adb logcat -d > shots/logcat.txt 2>&1 || true
+          # Persian pass at the end (fresh data so EN flow above is unaffected).
+          adb shell pm clear org.dune.client || true
+          adb shell am start -W -n org.dune.client/.MainActivity || true
+          sleep 12
+          tap_frac 0.33 0.715
+          sleep 3; shot 30-login-fa
+          tap_frac 0.5 0.60
+          sleep 25; shot 31-home-fa
+          adb shell pidof org.dune.client > dune-pid.txt || true
+          cat dune-pid.txt
+          if [ ! -s dune-pid.txt ]; then echo "APP PROCESS NOT RUNNING"; exit 1; fi
+          echo "UI walk done for $MATRIX_NAME"
+      - name: Upload UI screenshots and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-matrix-${{ matrix.name }}
+          path: |
+            shots/
+            dune-pid.txt
+            emulator.log
+            avd-create.log
+          if-no-files-found: ignore
